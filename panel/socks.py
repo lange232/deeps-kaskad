@@ -32,8 +32,12 @@ STATUS_PATH = RUN_DIR / "status.json"
 DEFAULT_HOST = "10.80.0.1"
 DEFAULT_PORT = 1080
 STATUS_MAX_AGE = 60
-MAX_PER_CLIENT = 8
-MAX_TOTAL = 200
+MAX_PER_CLIENT = 64
+MAX_TOTAL = 400
+# A browser plus a voice call keeps more sockets open than a page does; the
+# relay's copy buffer should not make small writes wait for a drain.
+STREAM_LIMIT = 256 * 1024
+RELAY_CHUNK = 65536
 CONNECT_TIMEOUT = 10
 HANDSHAKE_TIMEOUT = 10
 IDLE_TIMEOUT = 300
@@ -229,12 +233,27 @@ async def resolve(name: str, table: int, server: str) -> str:
         sock.close()
 
 
+def no_delay(sock) -> None:
+    """Voice and other small writes must not wait for Nagle.
+
+    With an interactive stream the delayed ACK can add tens of milliseconds to
+    every little packet, which is exactly the path a browser's audio takes.
+    """
+    if sock is None:
+        return
+    try:
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    except OSError:
+        pass
+
+
 async def connect_exit(dest: str, port: int, table: int):
     loop = asyncio.get_running_loop()
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         sock.setblocking(False)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_MARK, mark_for(table))
+        no_delay(sock)
         await asyncio.wait_for(loop.sock_connect(sock, (dest, port)), CONNECT_TIMEOUT)
     except BaseException:
         sock.close()
@@ -250,7 +269,7 @@ async def read_exact(reader: asyncio.StreamReader, size: int) -> bytes:
 async def pipe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
     try:
         while True:
-            data = await asyncio.wait_for(reader.read(65536), IDLE_TIMEOUT)
+            data = await asyncio.wait_for(reader.read(RELAY_CHUNK), IDLE_TIMEOUT)
             if not data:
                 break
             writer.write(data)
@@ -278,8 +297,12 @@ class Proxy:
         peer = writer.get_extra_info("peername")
         source = peer[0] if peer else ""
         if self.total >= MAX_TOTAL or self.per_client.get(source, 0) >= MAX_PER_CLIENT:
+            # Answer instead of dropping silently: a browser treats a bare
+            # close as a broken proxy and retries, which looks like a stutter.
+            self.refuse(writer, source, REPLY_NOT_ALLOWED, "connection limit")
             writer.close()
             return
+        no_delay(writer.get_extra_info("socket"))
         self.total += 1
         self.per_client[source] = self.per_client.get(source, 0) + 1
         remote = None
@@ -367,7 +390,9 @@ class Proxy:
         print(f"socks: {source} connected via {iface}", flush=True)
         writer.write(socks_reply(REPLY_OK))
         await writer.drain()
-        remote_reader, remote_writer = await asyncio.open_connection(sock=sock)
+        remote_reader, remote_writer = await asyncio.open_connection(
+            sock=sock, limit=STREAM_LIMIT
+        )
         # When one side closes, stop waiting on the other: an idle half-open
         # connection must not hold the client's slot for the whole idle timeout.
         tasks = [
@@ -392,7 +417,9 @@ async def main() -> None:
     c = load_config()
     host, port = listen_address(c)
     proxy = Proxy(c)
-    server = await asyncio.start_server(proxy.handle, host, port)
+    server = await asyncio.start_server(
+        proxy.handle, host, port, limit=STREAM_LIMIT
+    )
     print(f"socks: listening on {host}:{port}", flush=True)
     async with server:
         await server.serve_forever()

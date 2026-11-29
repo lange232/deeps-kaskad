@@ -1,5 +1,7 @@
 """Unit tests for the SOCKS5 proxy helpers (no sockets are opened)."""
+import asyncio
 import ipaddress
+import socket
 import sqlite3
 import struct
 import sys
@@ -136,6 +138,57 @@ class ClientTests(unittest.TestCase):
     def test_the_mark_follows_the_table(self):
         self.assertEqual(socks.mark_for(1001),
                          routing.SOCKS_MARK_BASE + 1001)
+
+
+class LimitTests(unittest.TestCase):
+    class FakeSocket:
+        def __init__(self):
+            self.options = []
+
+        def setsockopt(self, level, option, value):
+            self.options.append((level, option, value))
+
+    class FakeWriter:
+        def __init__(self, peer="10.80.0.2"):
+            self.peer = peer
+            self.sock = LimitTests.FakeSocket()
+            self.written = b""
+            self.closed = False
+
+        def get_extra_info(self, name):
+            return {"peername": (self.peer, 1234), "socket": self.sock}.get(name)
+
+        def write(self, data):
+            self.written += data
+
+        def close(self):
+            self.closed = True
+
+    def test_a_saturated_client_gets_a_reply_not_a_silent_close(self):
+        proxy = socks.Proxy({})
+        proxy.per_client["10.80.0.2"] = socks.MAX_PER_CLIENT
+        writer = self.FakeWriter()
+        asyncio.run(proxy.handle(None, writer))
+        self.assertEqual(writer.written, socks.socks_reply(socks.REPLY_NOT_ALLOWED))
+        self.assertTrue(writer.closed)
+
+    def test_nodelay_is_set_on_both_sides(self):
+        proxy = socks.Proxy({})
+        writer = self.FakeWriter()
+        proxy.per_client["10.80.0.2"] = 0
+        proxy.per_client["10.80.0.2"] = 1
+        with mock.patch.object(socks.Proxy, "serve",
+                               new=mock.AsyncMock(return_value=None)):
+            asyncio.run(proxy.handle(None, writer))
+        self.assertIn((socket.IPPROTO_TCP, socket.TCP_NODELAY, 1),
+                      writer.sock.options)
+        raw = self.FakeSocket()
+        socks.no_delay(raw)
+        self.assertEqual(raw.options, [(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)])
+
+    def test_the_limits_leave_room_for_a_browser(self):
+        self.assertGreaterEqual(socks.MAX_PER_CLIENT, 32)
+        self.assertGreaterEqual(socks.MAX_TOTAL, socks.MAX_PER_CLIENT * 4)
 
 
 if __name__ == "__main__":

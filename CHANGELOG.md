@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The SOCKS5 proxy allows 64 connections per configuration (400 in total)
+  instead of 8, answers `connection not allowed` when the limit is reached
+  rather than closing the socket silently, and relays with `TCP_NODELAY` and
+  larger stream buffers for interactive traffic such as voice.
+
 ## [0.5.8] - 2026-11-28
 
 ### Added

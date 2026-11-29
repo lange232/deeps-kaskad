@@ -242,6 +242,11 @@ The port is allowed only on `awg0`; everything else is dropped. Destinations in
 the tunnel network, loopback, link-local, multicast and reserved ranges are
 refused, so the proxy cannot be used to reach the server's own services.
 
+A configuration may keep up to 64 proxy connections open (400 in total); over
+the limit the proxy answers `connection not allowed` instead of dropping the
+socket. Relayed sockets are switched to `TCP_NODELAY`, so the small, frequent
+writes of interactive traffic do not wait on Nagle.
+
 ## Failover
 
 Every 10 seconds each enabled internet exit is probed through its own
