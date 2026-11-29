@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.9] - 2026-11-29
+
 ### Fixed
 
 - The SOCKS5 proxy allows 64 connections per configuration (400 in total)
