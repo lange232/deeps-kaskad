@@ -146,7 +146,7 @@ def seed(app) -> None:
         )
         exits = []
         for name, iface, country, priority in (
-            ("tucana", "awg1", "Netherlands", 10),
+            ("amsterdam", "awg1", "Netherlands", 10),
             ("sauga-dude", "awg2", "Finland", 20),
             ("koit", "awg3", "Estonia", 30),
         ):
@@ -191,7 +191,7 @@ def seed(app) -> None:
         app.traffic.ensure_schema(conn)
         seed_traffic(conn, configs)
         conn.execute("INSERT INTO audit (ts, action, detail) VALUES "
-                     "('2026-01-01T10:00:00+00:00', 'exit_added', 'tucana awg1 internet')")
+                     "('2026-01-01T10:00:00+00:00', 'exit_added', 'amsterdam awg1 internet')")
         conn.execute("INSERT INTO audit (ts, action, detail) VALUES "
                      "('2026-01-01T10:05:00+00:00', 'exit_failover', "
                      "'awg2 → awg1 · Preferred exit recovered')")
