@@ -10,19 +10,23 @@
   <form method="post" action="/exits">
     <input type="hidden" name="csrf_token" value="{{ csrf }}">
     <div class="form-grid">
+      <label class="oc-field full">
+        <span class="oc-field__label">direction</span>
+        <span class="oc-select-wrap">
+          <select class="oc-select" name="direction" id="exit-direction">
+            <option value="dial" {{ 'selected' if (form.direction or 'dial') == 'dial' }}>S1 dials the provider (config from the provider)</option>
+            <option value="accept" {{ 'selected' if form.direction == 'accept' }}>S1 accepts a node behind NAT (panel generates both sides)</option>
+          </select>
+        </span>
+        <span class="oc-hint" id="direction-hint">
+          dial: paste the provider config below. accept: the panel creates the
+          keys, port and transit, then shows the node config once.
+        </span>
+      </label>
       <label class="oc-field">
         <span class="oc-field__label">name</span>
         <input class="oc-input" type="text" name="name" value="{{ form.name }}"
                placeholder="de1" required maxlength="32" spellcheck="false">
-      </label>
-      <label class="oc-field">
-        <span class="oc-field__label">mode</span>
-        <span class="oc-select-wrap">
-          <select class="oc-select" name="mode" id="exit-mode">
-            <option value="internet" {{ 'selected' if form.mode == 'internet' }}>internet exit</option>
-            <option value="routes" {{ 'selected' if form.mode == 'routes' }}>subnets only</option>
-          </select>
-        </span>
       </label>
       <label class="oc-field">
         <span class="oc-field__label">priority</span>
@@ -40,18 +44,28 @@
         <input class="oc-input" type="text" name="comment" maxlength="120"
                value="{{ form.comment or '' }}" placeholder="Amsterdam, 2 Gbit/s">
       </label>
-      <label class="oc-field" id="exit-routes-row">
+
+      <label class="oc-field only-dial">
+        <span class="oc-field__label">mode</span>
+        <span class="oc-select-wrap">
+          <select class="oc-select" name="mode" id="exit-mode">
+            <option value="internet" {{ 'selected' if form.mode == 'internet' }}>internet exit</option>
+            <option value="routes" {{ 'selected' if form.mode == 'routes' }}>subnets only</option>
+          </select>
+        </span>
+      </label>
+      <label class="oc-field only-dial" id="exit-routes-row">
         <span class="oc-field__label">subnets</span>
         <input class="oc-input" type="text" name="routes" id="exit-routes"
                value="{{ form.routes }}"
                placeholder="192.168.50.0/24, 10.20.0.0/24">
       </label>
-      <label class="oc-field" id="exit-dns-row">
+      <label class="oc-field only-dial" id="exit-dns-row">
         <span class="oc-field__label">DNS from the subnet</span>
         <input class="oc-input" type="text" name="dns" value="{{ form.dns }}"
                placeholder="192.168.50.1">
       </label>
-      <label class="oc-field" id="exit-nat-row">
+      <label class="oc-field only-dial" id="exit-nat-row">
         <span class="oc-field__label">NAT</span>
         <span class="oc-check" style="margin-top:2px">
           <input type="checkbox" name="nat" value="on" checked>
@@ -59,24 +73,40 @@
           masquerade client addresses
         </span>
       </label>
-      <label class="oc-field">
-        <span class="oc-field__label">direction</span>
-        <span class="oc-select-wrap">
-          <select class="oc-select" name="direction">
-            <option value="dial" {{ 'selected' if (form.direction or 'dial') == 'dial' }}>S1 dials the provider</option>
-            <option value="accept" {{ 'selected' if form.direction == 'accept' }}>S1 accepts the node (behind NAT)</option>
-          </select>
-        </span>
-        <span class="oc-hint">
-          accept: the config needs ListenPort and no Endpoint; the node
-          connects to us.
-        </span>
-      </label>
-      <label class="oc-field full">
+      <label class="oc-field full only-dial">
         <span class="oc-field__label">provider config</span>
-        <textarea class="oc-input oc-textarea" name="conf" required
+        <textarea class="oc-input oc-textarea" name="conf" id="exit-conf"
           placeholder="[Interface]&#10;Address = ...&#10;PrivateKey = ...&#10;&#10;[Peer]&#10;PublicKey = ...&#10;Endpoint = host:port"></textarea>
       </label>
+
+      <label class="oc-field only-accept" hidden>
+        <span class="oc-field__label">node SSH host</span>
+        <input class="oc-input" type="text" name="node_host" maxlength="120"
+               value="{{ form.node_host or '' }}" placeholder="203.0.113.10"
+               spellcheck="false">
+        <span class="oc-hint">only for the Ansible snippet</span>
+      </label>
+      <label class="oc-field only-accept" hidden>
+        <span class="oc-field__label">node SSH port</span>
+        <input class="oc-input" type="text" name="node_port" maxlength="5"
+               value="{{ form.node_port or '' }}" placeholder="5138"
+               inputmode="numeric">
+      </label>
+      <label class="oc-field only-accept" hidden>
+        <span class="oc-field__label">node WAN interface</span>
+        <input class="oc-input" type="text" name="wan" maxlength="15"
+               value="{{ form.wan or 'eth0' }}" spellcheck="false">
+        <span class="oc-hint">where the node sends traffic to the internet</span>
+      </label>
+      <div class="oc-field full only-accept" hidden>
+        <span class="oc-hint">
+          The panel will generate the S1 and node keys, a free transit subnet
+          and a UDP port, create the accepting exit, and show the node config
+          once. Save the downloaded file to
+          <code>state/exit-nat/&lt;name&gt;.conf</code> for the
+          <code>exit_nat</code> role.
+        </span>
+      </div>
     </div>
     <div class="actions" style="margin-top:16px">
       <button class="oc-btn oc-btn--neutral">add</button>
@@ -86,67 +116,30 @@
 </div>
 
 <script>
+const direction = document.getElementById('exit-direction');
+const conf = document.getElementById('exit-conf');
 const mode = document.getElementById('exit-mode');
 const routesRow = document.getElementById('exit-routes-row');
 const routesInput = document.getElementById('exit-routes');
 const dnsRow = document.getElementById('exit-dns-row');
 const natRow = document.getElementById('exit-nat-row');
-const confInput = document.querySelector('textarea[name="conf"]');
-let autoRoutes = null;
 
-function allowedNets(conf) {
-  const nets = [];
-  for (const line of conf.split('\n')) {
-    const match = line.match(/^\s*AllowedIPs\s*=\s*(.*)$/i);
-    if (!match) continue;
-    for (let item of match[1].split(',')) {
-      item = item.trim();
-      if (!item || item.includes(':') || item.startsWith('0.0.0.0/0')) continue;
-      if (!nets.includes(item)) nets.push(item);
-    }
-  }
-  return nets;
+function modeChange() {
+  const routed = mode.value === 'routes';
+  routesRow.hidden = !routed;
+  dnsRow.hidden = !routed;
+  natRow.hidden = routed;
+  routesInput.required = routed;
 }
-
-// Network part of [Interface] Address, used when AllowedIPs is the default
-// route: the provider still gives an address from the routed subnet.
-function addressNet(conf) {
-  const match = conf.match(/^\s*Address\s*=\s*([^\s,]+)/mi);
-  if (!match || match[1].includes(':')) return '';
-  const [ip, rawLength] = match[1].split('/');
-  const parts = ip.split('.').map(Number);
-  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return '';
-  const length = rawLength === undefined ? 32 : Number(rawLength);
-  if (!Number.isInteger(length) || length < 1 || length > 32) return '';
-  const value = ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
-  const mask = length === 0 ? 0 : (0xFFFFFFFF << (32 - length)) >>> 0;
-  const net = (value & mask) >>> 0;
-  return [net >>> 24, (net >>> 16) & 255, (net >>> 8) & 255, net & 255].join('.')
-    + '/' + length;
+function directionChange() {
+  const accept = direction.value === 'accept';
+  document.querySelectorAll('.only-dial').forEach((el) => { el.hidden = accept; });
+  document.querySelectorAll('.only-accept').forEach((el) => { el.hidden = !accept; });
+  conf.required = !accept;
+  if (!accept) modeChange();
 }
-
-function syncRoutes() {
-  if (!routesInput || !confInput || mode.value !== 'routes') return;
-  if (routesInput.value.trim() !== '' && routesInput.value !== autoRoutes) return;
-  const nets = allowedNets(confInput.value);
-  const value = nets.length ? nets.join(', ') : addressNet(confInput.value);
-  routesInput.value = value;
-  autoRoutes = value;
-}
-
-confInput.addEventListener('input', syncRoutes);
-routesInput.addEventListener('input', () => {
-  if (routesInput.value !== autoRoutes) autoRoutes = null;
-});
-
-function syncMode() {
-  const routes = mode.value === 'routes';
-  routesRow.style.display = routes ? '' : 'none';
-  dnsRow.style.display = routes ? '' : 'none';
-  natRow.style.display = routes ? '' : 'none';
-  if (routes) syncRoutes();
-}
-mode.addEventListener('change', syncMode);
-syncMode();
+mode.addEventListener('change', modeChange);
+direction.addEventListener('change', directionChange);
+directionChange();
 </script>
 {% endblock %}

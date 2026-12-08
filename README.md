@@ -249,15 +249,17 @@ writes of interactive traffic do not wait on Nagle.
 
 ## Exit behind NAT
 
-An exit does not need a public address of its own. Mark the exit as
-`direction=accept` on `/exits/new`: S1 then listens on the `ListenPort` from
-the config and the node dials in. The config has no `Endpoint`; WireGuard
-learns the node's address from its handshake, and `PersistentKeepalive` keeps
-the NAT mapping open.
+An exit does not need a public address of its own. On `/exits/new` choose
+`accept`: the panel allocates a transit subnet and a UDP port, generates the
+S1 and node keys and the obfuscation parameters, creates the accepting exit
+and shows the node config once (download it to `state/exit-nat/<name>.conf`).
+S1 listens on the chosen port and the node dials in; the node side has no
+`Endpoint` on S1, and `PersistentKeepalive` keeps the NAT mapping open.
 
-The node is built by `roles/exit_nat` and `playbooks/exit-nat.yml` (it needs
-root over the dedicated SSH port, but the data path is plain AmneziaWG). The
-exit keeps working like any other internet exit: routing, failover and health
+The node is built by `roles/exit_nat` and `playbooks/exit-nat.yml` with
+`kaskad_nat_exit_conf_file` pointing at the downloaded config (it needs root
+over the dedicated SSH port, but the data path is plain AmneziaWG). The exit
+keeps working like any other internet exit: routing, failover and health
 checks do not distinguish it from a provider exit.
 
 ## Failover

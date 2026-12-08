@@ -671,6 +671,88 @@ class AccountCheckTests(PanelTestCase):
 
 
 
+class AcceptGenerationTests(PanelTestCase):
+    def create(self, name="nat2", **extra):
+        self.login_admin()
+        data = {
+            "name": name, "priority": "55", "country": "Russia",
+            "comment": "", "direction": "accept",
+            "node_host": "203.0.113.10", "node_port": "5138", "wan": "eth0",
+            "csrf_token": self.csrf("/exits/new"),
+        }
+        data.update(extra)
+        return self.client.post("/exits", data=data)
+
+    def stored(self):
+        with app.db() as conn:
+            return conn.execute("SELECT * FROM exits").fetchone()
+
+    def test_the_panel_generates_both_sides_and_shows_the_node_config_once(self):
+        response = self.create()
+        self.assertEqual(response.status_code, 303, response.text)
+        self.assertIn("/node-config?key=", response.headers["location"])
+        row = self.stored()
+        self.assertEqual(row["direction"], "accept")
+        self.assertEqual(row["mode"], "internet")
+        server = app.awgconf.parse_text(row["conf"], keep_listenport=True)
+        self.assertIn("ListenPort", {k for k, _ in server["extra"]})
+        self.assertNotIn("Endpoint", row["conf"])
+        self.assertIn("AllowedIPs = 0.0.0.0/0", row["conf"])
+
+        page = self.client.get(response.headers["location"])
+        self.assertEqual(page.status_code, 200, page.text)
+        self.assertIn("node config", page.text)
+        self.assertIn("203.0.113.10", page.text)
+
+        # The page and the download share the same key.
+        key = response.headers["location"].split("key=", 1)[1]
+        dl = self.client.get(f"/exits/{row['id']}/node-config.conf?key={key}")
+        self.assertEqual(dl.status_code, 200, dl.text)
+        node = app.awgconf.parse_text(dl.text)
+        self.assertIn("Endpoint", dl.text)
+        self.assertIn("MASQUERADE", dl.text)
+        self.assertIn("Table = off", dl.text)
+        # Same obfuscation on both sides.
+        server_extra = {k.lower(): v for k, v in server["extra"]}
+        node_extra = {k.lower(): v for k, v in node["extra"]}
+        for key_name in ("jc", "jmin", "jmax", "s1", "s2", "s3", "s4",
+                         "h1", "h2", "h3", "h4"):
+            self.assertEqual(server_extra[key_name], node_extra[key_name],
+                             key_name)
+        port = server_extra["listenport"]
+        self.assertIn(f":{port}", dl.text)
+        self.assertIn(f"Address = {node['iface']['Address']}", dl.text)
+        self.assertTrue(node["peers"][0]["PublicKey"].startswith("public-"),
+                        node["peers"][0]["PublicKey"])
+
+    def test_two_generated_nodes_get_different_transits_and_ports(self):
+        self.create(name="nat2")
+        first = self.stored()
+        self.create(name="nat3")
+        with app.db() as conn:
+            rows = conn.execute("SELECT * FROM exits ORDER BY id").fetchall()
+        self.assertEqual(len(rows), 2)
+        a = app.awgconf.parse_text(rows[0]["conf"], keep_listenport=True)
+        b = app.awgconf.parse_text(rows[1]["conf"], keep_listenport=True)
+        port = lambda data: dict((k.lower(), v) for k, v in data["extra"])["listenport"]
+        self.assertNotEqual(port(a), port(b))
+        self.assertNotEqual(a["iface"]["Address"], b["iface"]["Address"])
+
+    def test_a_bad_wan_is_refused(self):
+        response = self.create(wan="eth0; rm -rf /")
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("err=", response.headers["location"])
+        with app.db() as conn:
+            self.assertEqual(conn.execute(
+                "SELECT count(*) FROM exits").fetchone()[0], 0)
+
+    def test_the_new_page_offers_the_accept_fields(self):
+        self.login_admin()
+        page = self.client.get("/exits/new").text
+        self.assertIn("node SSH host", page)
+        self.assertIn("S1 accepts a node behind NAT", page)
+
+
 class ExitRenameTests(PanelTestCase):
     conf = (
         "[Interface]\nAddress = 10.8.1.99/32\nPrivateKey = private\n"
@@ -732,79 +814,6 @@ class ExitRenameTests(PanelTestCase):
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.headers["location"], "/login")
         self.assertEqual(self.stored_name(eid), "old-name")
-
-
-class AcceptedExitTests(PanelTestCase):
-    conf = (
-        "[Interface]\n"
-        "Address = 10.9.2.1/32\n"
-        "ListenPort = 51821\n"
-        "PrivateKey = server-private\n"
-        "Jc = 4\n"
-        "Jmin = 56\n"
-        "Jmax = 303\n"
-        "S1 = 72\n"
-        "S2 = 89\n"
-        "S3 = 100\n"
-        "S4 = 86\n"
-        "H1 = 382181016\n"
-        "H2 = 889879837\n"
-        "H3 = 1069808699\n"
-        "H4 = 2094405869\n"
-        "\n"
-        "[Peer]\n"
-        "PublicKey = node-public\n"
-        "AllowedIPs = 10.9.2.2/32\n"
-        "PersistentKeepalive = 25\n"
-    )
-
-    def create(self, conf=None, direction="accept"):
-        Path(app.cfg()["awg_dir"]).mkdir(parents=True, exist_ok=True)
-        self.login_admin()
-        return self.client.post("/exits", data={
-            "name": "nat1", "mode": "internet", "priority": "35",
-            "routes": "", "dns": "", "comment": "", "nat": "on",
-            "direction": direction, "conf": conf or self.conf,
-            "csrf_token": self.csrf("/exits/new"),
-        })
-
-    def test_an_accepted_exit_is_stored_and_rendered_with_its_port(self):
-        response = self.create()
-        self.assertEqual(response.status_code, 303, response.text)
-        self.assertIn("ok=exit+added", response.headers["location"])
-        with app.db() as conn:
-            row = conn.execute("SELECT * FROM exits").fetchone()
-        self.assertEqual(row["direction"], "accept")
-        self.assertEqual(row["mode"], "internet")
-        self.assertEqual(row["country"], "")
-
-    def test_a_dialing_exit_is_still_the_default(self):
-        conf = self.conf.replace(
-            "AllowedIPs = 10.9.2.2/32",
-            "AllowedIPs = 0.0.0.0/0\nEndpoint = provider:1",
-        )
-        self.login_admin()
-        response = self.client.post("/exits", data={
-            "name": "dial1", "mode": "internet", "priority": "10",
-            "routes": "", "dns": "", "comment": "", "nat": "on",
-            "conf": conf, "csrf_token": self.csrf("/exits/new"),
-        })
-        self.assertEqual(response.status_code, 303, response.text)
-        with app.db() as conn:
-            row = conn.execute("SELECT * FROM exits").fetchone()
-        self.assertEqual(row["direction"], "dial")
-
-    def test_an_accepted_exit_with_an_endpoint_is_refused(self):
-        conf = self.conf.replace(
-            "AllowedIPs = 10.9.2.2/32",
-            "AllowedIPs = 10.9.2.2/32\nEndpoint = provider:1",
-        )
-        response = self.create(conf=conf)
-        self.assertEqual(response.status_code, 303)
-        self.assertIn("err=", response.headers["location"])
-        with app.db() as conn:
-            self.assertEqual(conn.execute(
-                "SELECT count(*) FROM exits").fetchone()[0], 0)
 
 
 class ExitPinTests(PanelTestCase):

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The new-exit page asks for the direction first. For an accepted node the
+  panel generates both sides (keys, transit subnet, UDP port and obfuscation
+  parameters) and shows the node config once, with a download and an Ansible
+  inventory snippet, instead of asking for a hand-written server config.
 - An exit can be renamed from its page; the interface, routing and grants
   stay as they are, only the label changes.
 - An exit can be marked `direction=accept`: S1 listens on a fixed port and a

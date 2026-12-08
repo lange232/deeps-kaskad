@@ -20,11 +20,13 @@
       - kaskad_nat_exit_server_public_key | length > 0
     fail_msg: >-
       set kaskad_nat_exit_endpoint (S1:port) and
-      kaskad_nat_exit_server_public_key for this node
+      kaskad_nat_exit_server_public_key, or pass a complete config with
+      kaskad_nat_exit_conf_file
+  when: kaskad_nat_exit_conf_file | length == 0
 
-- name: Node key is on the control machine
+- name: Node config is on the control machine
   ansible.builtin.stat:
-    path: "{{ kaskad_nat_exit_key_file }}"
+    path: "{{ kaskad_nat_exit_conf_file if kaskad_nat_exit_conf_file else kaskad_nat_exit_key_file }}"
   delegate_to: localhost
   become: false
   register: kaskad_nat_exit_key_stat
@@ -34,8 +36,9 @@
     that:
       - kaskad_nat_exit_key_stat.stat.exists
     fail_msg: >-
-      {{ kaskad_nat_exit_key_file }} is missing: generate it with
-      `awg genkey` and put the public half into the accepting exit on S1
+      {{ kaskad_nat_exit_conf_file or kaskad_nat_exit_key_file }} is missing:
+      download the node config from the panel (or generate a key with
+      `awg genkey` and put the public half into the accepting exit on S1)
 
 - name: Base packages
   ansible.builtin.apt:
@@ -75,7 +78,18 @@
     group: root
     mode: "0700"
 
-- name: Tunnel configuration
+- name: Tunnel configuration from the panel
+  ansible.builtin.copy:
+    content: "{{ lookup('file', kaskad_nat_exit_conf_file) }}"
+    dest: "{{ kaskad_awg_dir }}/{{ kaskad_nat_exit_iface }}.conf"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart the NAT exit interface
+  no_log: true
+  when: kaskad_nat_exit_conf_file | length > 0
+
+- name: Tunnel configuration from the variables
   ansible.builtin.template:
     src: awg0.conf.j2
     dest: "{{ kaskad_awg_dir }}/{{ kaskad_nat_exit_iface }}.conf"
@@ -84,6 +98,7 @@
     mode: "0600"
   notify: Restart the NAT exit interface
   no_log: true
+  when: kaskad_nat_exit_conf_file | length == 0
 
 - name: Interface enabled
   ansible.builtin.systemd:
@@ -98,17 +113,15 @@
   when: not ansible_check_mode
 
 - name: Public key of this node
-  ansible.builtin.command: awg pubkey
-  args:
-    stdin: "{{ lookup('file', kaskad_nat_exit_key_file) | trim }}"
+  ansible.builtin.command: "awg show {{ kaskad_nat_exit_iface }} public-key"
   register: kaskad_nat_exit_pubkey
   changed_when: false
-  no_log: true
+  when: not ansible_check_mode
 
 - name: Node summary
   ansible.builtin.debug:
     msg:
       - "public key: {{ kaskad_nat_exit_pubkey.stdout | default('check mode') }}"
-      - "dials: {{ kaskad_nat_exit_endpoint }}"
-      - "address: {{ kaskad_nat_exit_address }}"
+      - "config: {{ kaskad_nat_exit_conf_file or 'generated from variables' }}"
+      - "dials: {{ kaskad_nat_exit_endpoint if not kaskad_nat_exit_conf_file else 'per the node config' }}"
       - "{{ kaskad_nat_exit_show.stdout_lines | default(['check mode']) }}"
