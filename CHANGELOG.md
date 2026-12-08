@@ -7,15 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- The `exit_nat` role adds the route back to S1 (`10.9.2.1/32` via the tunnel).
-  With `Table = off` the node otherwise sent replies to its default gateway,
-  and an accepted exit stayed `alive: false`.
-
-
-## [0.5.10] - 2026-12-08
-
 ### Added
 
 - An exit can be marked `direction=accept`: S1 listens on a fixed port and a
@@ -23,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   existing provider exits keep `direction=dial` and behave as before.
 - The `exit_nat` role and `playbooks/exit-nat.yml` build such a node,
   including NAT and forwarding; SSH is used only for management.
+
+### Fixed
+
+- The `exit_nat` role adds the route back to S1 (`10.9.2.1/32` via the tunnel).
+  With `Table = off` the node otherwise sent replies to its default gateway,
+  and an accepted exit stayed `alive: false`.
 
 ## [0.5.9] - 2026-11-29
 
