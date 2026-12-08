@@ -5,6 +5,8 @@
 # only: the data path is plain AmneziaWG.
 kaskad_nat_exit_iface: awg0
 kaskad_nat_exit_address: 10.9.2.2/32
+# S1 address inside the tunnel: replies must come back through it.
+kaskad_nat_exit_server_address: 10.9.2.1/32
 kaskad_nat_exit_net: 10.9.2.0/24
 kaskad_nat_exit_mtu: 1420
 kaskad_nat_exit_keepalive: 25

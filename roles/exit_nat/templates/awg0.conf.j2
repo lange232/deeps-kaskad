@@ -8,12 +8,14 @@ Table = off
 {% for key, value in kaskad_nat_exit_params.items() %}
 {{ key }} = {{ value }}
 {% endfor %}
+PostUp = ip route add {{ kaskad_nat_exit_server_address }} dev %i
 PostUp = iptables -t nat -A POSTROUTING -s {{ kaskad_nat_exit_net }} -o {{ kaskad_nat_exit_wan }} -j MASQUERADE
 PostUp = iptables -A FORWARD -i %i -o {{ kaskad_nat_exit_wan }} -j ACCEPT
 PostUp = iptables -A FORWARD -i {{ kaskad_nat_exit_wan }} -o %i -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
 PostDown = iptables -D FORWARD -i {{ kaskad_nat_exit_wan }} -o %i -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT || true
 PostDown = iptables -D FORWARD -i %i -o {{ kaskad_nat_exit_wan }} -j ACCEPT || true
 PostDown = iptables -t nat -D POSTROUTING -s {{ kaskad_nat_exit_net }} -o {{ kaskad_nat_exit_wan }} -j MASQUERADE || true
+PostDown = ip route del {{ kaskad_nat_exit_server_address }} dev %i || true
 
 [Peer]
 PublicKey = {{ kaskad_nat_exit_server_public_key }}
