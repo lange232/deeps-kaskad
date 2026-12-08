@@ -15,6 +15,38 @@
 {{ notices(err, ok) }}
 
 <div class="stack">
+  {% if exit.direction == 'accept' %}
+  <section>
+    <h2 class="oc-section__title">Node connection</h2>
+    <div class="oc-panel exit-section">
+      <p>
+        {% if not exit.enabled %}Exit disabled
+        {% elif exit.handshake is none %}Tunnel status unavailable
+        {% elif not exit.handshake %}Waiting for the node to connect
+        {% elif not exit.status_fresh or exit.alive is none %}Tunnel connected. Waiting for internet checks.
+        {% elif not exit.alive %}Tunnel connected. Internet checks are failing.
+        {% elif exit.degraded %}Tunnel connected. Some internet checks are failing.
+        {% else %}Internet access through the node verified
+        {% endif %}
+      </p>
+      <details>
+        <summary>Issue a new node config</summary>
+        <p class="oc-hint">The previous file will stop working. Install the new file on the node to reconnect.</p>
+        <form method="post" action="/exits/{{ exit.id }}/node-config/reissue"
+              data-confirm="Replace the node key? The node will disconnect until the new config is installed.">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <label class="oc-field">
+            <span class="oc-field__label">Node WAN interface</span>
+            <input class="oc-input" name="wan" value="eth0" maxlength="15" required>
+          </label>
+          <button class="oc-btn oc-btn--outline" style="margin-top:10px">Issue new config</button>
+        </form>
+      </details>
+    </div>
+  </section>
+  {% elif exit.enabled and exit.status_fresh and exit.alive is sameas false %}
+  <p class="oc-hint">Config saved. The exit is not reachable through the tunnel yet.</p>
+  {% endif %}
   <section>
     <h2 class="oc-section__title">Health checks</h2>
     <div class="oc-panel exit-section">

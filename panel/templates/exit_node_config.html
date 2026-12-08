@@ -5,7 +5,7 @@
 <div class="crumbs"><a href="/exits">Exits</a><span>/</span><a href="/exits/{{ exit.id }}">{{ exit.name }}</a><span>/</span><span>node config</span></div>
 
 <div class="oc-alert oc-alert--success" style="margin-bottom:16px"><span class="oc-dot" style="margin-top:7px"></span><div class="oc-alert__body">
-  Exit created. The node config contains its private key: save it now. The
+  The node config contains its private key: save it now. The
   link stays valid for 15 minutes and is not shown again.
 </div></div>
 
@@ -18,20 +18,25 @@
   <textarea class="oc-input oc-textarea" readonly rows="18" spellcheck="false"
             style="font-family:var(--ui-font-mono); font-size:12px">{{ node_conf }}</textarea>
   <p class="oc-hint">
+    Install this file on the node and allow inbound UDP {{ port }} on this
+    server if a firewall filters it. The node initiates the tunnel.
+  </p>
+  <p class="oc-hint">
     Save this file as <code>state/exit-nat/{{ exit.name }}.conf</code>; the
     <code>exit_nat</code> role installs it as <code>awg0.conf</code> on the node.
   </p>
 </div>
 
-<div class="oc-panel" style="padding:16px; max-width:780px">
-  <h2 class="oc-section__title">Ansible inventory</h2>
+<details class="oc-panel" style="padding:16px; max-width:780px">
+  <summary>Ansible inventory</summary>
   <textarea class="oc-input oc-textarea" readonly rows="8" spellcheck="false"
             style="font-family:var(--ui-font-mono); font-size:12px">{{ inventory }}</textarea>
   <p class="oc-hint">
-    Paste under <code>kaskad_nat_exits</code> in <code>inventory.exit.yml</code>,
-    then run <code>ansible-playbook -i inventory.exit.yml playbooks/exit-nat.yml --limit {{ exit.name }}</code>.
+    Paste under <code>kaskad_nat_exits → hosts</code> in <code>inventory.exit.yml</code>
+    and check the SSH address and port before running
+    <code>ansible-playbook -i inventory.exit.yml playbooks/exit-nat.yml --limit {{ exit.name }}</code>.
   </p>
-</div>
+</details>
 
 <div class="actions" style="margin-top:16px">
   <a class="oc-btn oc-btn--neutral" href="/exits/{{ exit.id }}">back to exit</a>

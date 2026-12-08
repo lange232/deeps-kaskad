@@ -740,17 +740,54 @@ class AcceptGenerationTests(PanelTestCase):
 
     def test_a_bad_wan_is_refused(self):
         response = self.create(wan="eth0; rm -rf /")
-        self.assertEqual(response.status_code, 303)
-        self.assertIn("err=", response.headers["location"])
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("WAN interface: use", response.text)
         with app.db() as conn:
             self.assertEqual(conn.execute(
                 "SELECT count(*) FROM exits").fetchone()[0], 0)
 
     def test_the_new_page_offers_the_accept_fields(self):
         self.login_admin()
-        page = self.client.get("/exits/new").text
+        provider = self.client.get("/exits/new").text
+        self.assertIn("Import provider config", provider)
+        self.assertIn('name="conf"', provider)
+        self.assertNotIn('name="node_host"', provider)
+        page = self.client.get("/exits/new?direction=accept").text
         self.assertIn("node SSH host", page)
-        self.assertIn("S1 accepts a node behind NAT", page)
+        self.assertIn("Create exit and get config", page)
+        self.assertNotIn('name="conf"', page)
+
+    def test_reissuing_a_config_replaces_only_the_node_key(self):
+        created = self.create()
+        original = self.stored()
+        eid = original["id"]
+        response = self.client.post(f"/exits/{eid}/node-config/reissue", data={
+            "csrf_token": self.csrf(f"/exits/{eid}"), "wan": "ens3",
+        })
+        self.assertEqual(response.status_code, 303)
+        updated = self.stored()
+        self.assertNotEqual(updated["conf"], original["conf"])
+        self.assertEqual(updated["iface"], original["iface"])
+        self.assertEqual(updated["conf"].split("[Peer]")[0],
+                         original["conf"].split("[Peer]")[0])
+        self.assertEqual(self.client.get(created.headers["location"]).status_code, 303)
+        key = response.headers["location"].split("key=", 1)[1]
+        download = self.client.get(f"/exits/{eid}/node-config.conf?key={key}")
+        self.assertEqual(download.status_code, 200)
+        self.assertIn("-o ens3 -j MASQUERADE", download.text)
+
+    def test_reissue_restores_the_original_config_if_start_fails(self):
+        self.create()
+        original = self.stored()
+        path = f"/exits/{original['id']}"
+        csrf = self.csrf(path)
+        with mock.patch.object(app, "apply_exit", side_effect=["start failed", ""]) as apply:
+            response = self.client.post(f"{path}/node-config/reissue", data={
+                "csrf_token": csrf, "wan": "eth0",
+            })
+        self.assertIn("restored", response.headers["location"])
+        self.assertEqual(apply.call_args.args[1]["conf"], original["conf"])
+        self.assertEqual(self.stored()["conf"], original["conf"])
 
 
 class ExitRenameTests(PanelTestCase):
@@ -1296,12 +1333,27 @@ class ExitCreationTests(PanelTestCase):
     def test_a_failed_apply_does_not_leave_a_disabled_exit(self):
         with mock.patch.object(app, "apply_exit", return_value="boom"):
             response = self.create(mode="internet")
-        self.assertEqual(response.status_code, 303)
-        self.assertIn("err=", response.headers["location"])
-        self.assertIn("Nothing%20was%20saved", response.headers["location"])
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Nothing was saved", response.text)
         with app.db() as conn:
             self.assertEqual(conn.execute(
                 "SELECT count(*) FROM exits").fetchone()[0], 0)
+
+    def test_an_unresolvable_endpoint_keeps_the_form_and_creates_nothing(self):
+        config = self.conf.replace("host:51820", "missing.invalid:51820")
+        with mock.patch.object(app, "run", return_value=subprocess.CompletedProcess(
+            ["getent"], 2, "", "",
+        )) as run:
+            response = self.create(mode="internet", conf=config)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Could not resolve missing.invalid", response.text)
+        self.assertIn(config, response.text)
+        self.assertIn('value="routed1"', response.text)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        self.assertIsNone(self.stored_exit())
+        run.assert_called_once_with(["getent", "ahosts", "missing.invalid"],
+                                    timeout=app.RESOLVE_TIMEOUT)
+        app.apply_exit.assert_not_called()
 
 
 class AdminPingTests(PanelTestCase):

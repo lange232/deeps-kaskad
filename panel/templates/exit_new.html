@@ -4,35 +4,38 @@
 {% block body %}
 <div class="crumbs"><a href="/exits">Exits</a><span>/</span><span>new</span></div>
 
-{% if err %}<div class="oc-alert oc-alert--danger" style="margin-bottom:16px"><span class="oc-dot" style="margin-top:7px"></span><div class="oc-alert__body">{{ err }}</div></div>{% endif %}
+<nav class="actions" aria-label="Exit setup" style="margin-bottom:16px">
+  <a class="oc-btn oc-btn--{{ 'neutral' if direction == 'dial' else 'outline' }}"
+     href="/exits/new"{% if direction == 'dial' %} aria-current="page"{% endif %}>Import provider config</a>
+  <a class="oc-btn oc-btn--{{ 'neutral' if direction == 'accept' else 'outline' }}"
+     href="/exits/new?direction=accept"{% if direction == 'accept' %} aria-current="page"{% endif %}>Connect a node behind NAT</a>
+</nav>
+
+{% if err %}<div class="oc-alert oc-alert--danger" role="alert" style="margin-bottom:16px"><span class="oc-dot" style="margin-top:7px"></span><div class="oc-alert__body">{{ err }}</div></div>{% endif %}
 
 <div class="oc-panel" style="padding:16px; max-width:780px">
   <form method="post" action="/exits">
     <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="direction" value="{{ direction }}">
     <div class="form-grid">
+      {% if direction == 'dial' %}
       <label class="oc-field full">
-        <span class="oc-field__label">direction</span>
-        <span class="oc-select-wrap">
-          <select class="oc-select" name="direction" id="exit-direction">
-            <option value="dial" {{ 'selected' if (form.direction or 'dial') == 'dial' }}>S1 dials the provider (config from the provider)</option>
-            <option value="accept" {{ 'selected' if form.direction == 'accept' }}>S1 accepts a node behind NAT (panel generates both sides)</option>
-          </select>
-        </span>
-        <span class="oc-hint" id="direction-hint">
-          dial: paste the provider config below. accept: the panel creates the
-          keys, port and transit, then shows the node config once.
-        </span>
+        <span class="oc-field__label">Paste the WireGuard or AmneziaWG config</span>
+        <textarea class="oc-input oc-textarea" name="conf" id="exit-conf" rows="8"
+                  spellcheck="false" autocomplete="off" required>{{ form.conf }}</textarea>
       </label>
+      <label class="oc-field full" id="exit-file-row" hidden>
+        <span class="oc-field__label">Or load a .conf file</span>
+        <input class="oc-input" type="file" id="exit-file" accept=".conf,text/plain">
+        <span class="oc-hint" id="exit-preview" aria-live="polite"></span>
+      </label>
+      {% else %}
+      <p class="oc-hint full">The panel generates both ends of the tunnel. Download the config and install it on the node; the node connects to this server over UDP.</p>
+      {% endif %}
       <label class="oc-field">
         <span class="oc-field__label">name</span>
         <input class="oc-input" type="text" name="name" value="{{ form.name }}"
                placeholder="de1" required maxlength="32" spellcheck="false">
-      </label>
-      <label class="oc-field">
-        <span class="oc-field__label">priority</span>
-        <input class="oc-input" type="text" name="priority" value="{{ form.priority }}"
-               placeholder="10" inputmode="numeric">
-        <span class="oc-hint">lower is more important</span>
       </label>
       <label class="oc-field">
         <span class="oc-field__label">country</span>
@@ -45,7 +48,18 @@
                value="{{ form.comment or '' }}" placeholder="Amsterdam, 2 Gbit/s">
       </label>
 
-      <label class="oc-field only-dial">
+    </div>
+    <details style="margin-top:16px"{% if err %} open{% endif %}>
+      <summary>Advanced settings</summary>
+      <div class="form-grid" style="margin-top:12px">
+      <label class="oc-field">
+        <span class="oc-field__label">priority</span>
+        <input class="oc-input" type="text" name="priority" value="{{ form.priority }}"
+               placeholder="Automatic" inputmode="numeric">
+        <span class="oc-hint">lower is more important</span>
+      </label>
+      {% if direction == 'dial' %}
+      <label class="oc-field">
         <span class="oc-field__label">mode</span>
         <span class="oc-select-wrap">
           <select class="oc-select" name="mode" id="exit-mode">
@@ -54,92 +68,101 @@
           </select>
         </span>
       </label>
-      <label class="oc-field only-dial" id="exit-routes-row">
+      <label class="oc-field" id="exit-routes-row">
         <span class="oc-field__label">subnets</span>
         <input class="oc-input" type="text" name="routes" id="exit-routes"
                value="{{ form.routes }}"
                placeholder="192.168.50.0/24, 10.20.0.0/24">
+        <span class="oc-hint">Leave blank to infer subnets from the config.</span>
       </label>
-      <label class="oc-field only-dial" id="exit-dns-row">
+      <label class="oc-field" id="exit-dns-row">
         <span class="oc-field__label">DNS from the subnet</span>
         <input class="oc-input" type="text" name="dns" value="{{ form.dns }}"
                placeholder="192.168.50.1">
       </label>
-      <label class="oc-field only-dial" id="exit-nat-row">
+      <div class="oc-field" id="exit-nat-row">
         <span class="oc-field__label">NAT</span>
-        <span class="oc-check" style="margin-top:2px">
-          <input type="checkbox" name="nat" value="on" checked>
+        <label class="oc-check" style="margin-top:2px">
+          <input type="checkbox" name="nat" value="on"{% if form.nat %} checked{% endif %}>
           <span class="oc-check__box"></span>
           masquerade client addresses
-        </span>
-      </label>
-      <label class="oc-field full only-dial">
-        <span class="oc-field__label">provider config</span>
-        <textarea class="oc-input oc-textarea" name="conf" id="exit-conf"
-          placeholder="[Interface]&#10;Address = ...&#10;PrivateKey = ...&#10;&#10;[Peer]&#10;PublicKey = ...&#10;Endpoint = host:port"></textarea>
-      </label>
-
-      <label class="oc-field only-accept" hidden>
+        </label>
+      </div>
+      {% else %}
+      <label class="oc-field">
         <span class="oc-field__label">node SSH host</span>
         <input class="oc-input" type="text" name="node_host" maxlength="120"
                value="{{ form.node_host or '' }}" placeholder="203.0.113.10"
                spellcheck="false">
         <span class="oc-hint">only for the Ansible snippet</span>
       </label>
-      <label class="oc-field only-accept" hidden>
+      <label class="oc-field">
         <span class="oc-field__label">node SSH port</span>
         <input class="oc-input" type="text" name="node_port" maxlength="5"
                value="{{ form.node_port or '' }}" placeholder="5138"
                inputmode="numeric">
       </label>
-      <label class="oc-field only-accept" hidden>
+      <label class="oc-field">
         <span class="oc-field__label">node WAN interface</span>
         <input class="oc-input" type="text" name="wan" maxlength="15"
                value="{{ form.wan or 'eth0' }}" spellcheck="false">
         <span class="oc-hint">where the node sends traffic to the internet</span>
       </label>
-      <div class="oc-field full only-accept" hidden>
-        <span class="oc-hint">
-          The panel will generate the S1 and node keys, a free transit subnet
-          and a UDP port, create the accepting exit, and show the node config
-          once. Save the downloaded file to
-          <code>state/exit-nat/&lt;name&gt;.conf</code> for the
-          <code>exit_nat</code> role.
-        </span>
+      {% endif %}
       </div>
-    </div>
+    </details>
     <div class="actions" style="margin-top:16px">
-      <button class="oc-btn oc-btn--neutral">add</button>
+      <button class="oc-btn oc-btn--neutral">{{ 'Create exit and get config' if direction == 'accept' else 'Add provider exit' }}</button>
       <a class="oc-btn oc-btn--ghost" href="/exits">cancel</a>
     </div>
   </form>
 </div>
 
+{% if direction == 'dial' %}
 <script>
-const direction = document.getElementById('exit-direction');
 const conf = document.getElementById('exit-conf');
 const mode = document.getElementById('exit-mode');
-const routesRow = document.getElementById('exit-routes-row');
-const routesInput = document.getElementById('exit-routes');
-const dnsRow = document.getElementById('exit-dns-row');
-const natRow = document.getElementById('exit-nat-row');
+const fileInput = document.getElementById('exit-file');
+const preview = document.getElementById('exit-preview');
 
 function modeChange() {
-  const routed = mode.value === 'routes';
-  routesRow.hidden = !routed;
-  dnsRow.hidden = !routed;
-  natRow.hidden = routed;
-  routesInput.required = routed;
-}
-function directionChange() {
-  const accept = direction.value === 'accept';
-  document.querySelectorAll('.only-dial').forEach((el) => { el.hidden = accept; });
-  document.querySelectorAll('.only-accept').forEach((el) => { el.hidden = !accept; });
-  conf.required = !accept;
-  if (!accept) modeChange();
+  for (const id of ['exit-routes-row', 'exit-dns-row', 'exit-nat-row']) {
+    document.getElementById(id).style.display = mode.value === 'routes' ? '' : 'none';
+  }
 }
 mode.addEventListener('change', modeChange);
-direction.addEventListener('change', directionChange);
-directionChange();
+modeChange();
+
+function showPreview() {
+  const fields = [];
+  for (const [label, pattern] of [
+    ['Address', /^[ \t]*Address[ \t]*=[ \t]*([^\r\n#]+)/im],
+    ['Endpoint', /^[ \t]*Endpoint[ \t]*=[ \t]*([^\r\n#]+)/im],
+  ]) {
+    const match = conf.value.match(pattern);
+    if (match) fields.push(`${label}: ${match[1].trim()}`);
+  }
+  preview.textContent = fields.join(' · ');
+}
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 16384) {
+      preview.textContent = 'File is larger than 16 KB.';
+      return;
+    }
+    conf.value = await file.text();
+    showPreview();
+  } catch {
+    preview.textContent = 'Could not read the file. Paste the config instead.';
+  } finally {
+    fileInput.value = '';
+  }
+});
+document.getElementById('exit-file-row').hidden = false;
+conf.addEventListener('input', showPreview);
+showPreview();
 </script>
+{% endif %}
 {% endblock %}
