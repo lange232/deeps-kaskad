@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.10] - 2026-12-08
+
 ### Added
 
 - The new-exit page asks for the direction first. For an accepted node the
