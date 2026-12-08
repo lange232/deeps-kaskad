@@ -671,6 +671,79 @@ class AccountCheckTests(PanelTestCase):
 
 
 
+class AcceptedExitTests(PanelTestCase):
+    conf = (
+        "[Interface]\n"
+        "Address = 10.9.2.1/32\n"
+        "ListenPort = 51821\n"
+        "PrivateKey = server-private\n"
+        "Jc = 4\n"
+        "Jmin = 56\n"
+        "Jmax = 303\n"
+        "S1 = 72\n"
+        "S2 = 89\n"
+        "S3 = 100\n"
+        "S4 = 86\n"
+        "H1 = 382181016\n"
+        "H2 = 889879837\n"
+        "H3 = 1069808699\n"
+        "H4 = 2094405869\n"
+        "\n"
+        "[Peer]\n"
+        "PublicKey = node-public\n"
+        "AllowedIPs = 10.9.2.2/32\n"
+        "PersistentKeepalive = 25\n"
+    )
+
+    def create(self, conf=None, direction="accept"):
+        Path(app.cfg()["awg_dir"]).mkdir(parents=True, exist_ok=True)
+        self.login_admin()
+        return self.client.post("/exits", data={
+            "name": "nat1", "mode": "internet", "priority": "35",
+            "routes": "", "dns": "", "comment": "", "nat": "on",
+            "direction": direction, "conf": conf or self.conf,
+            "csrf_token": self.csrf("/exits/new"),
+        })
+
+    def test_an_accepted_exit_is_stored_and_rendered_with_its_port(self):
+        response = self.create()
+        self.assertEqual(response.status_code, 303, response.text)
+        self.assertIn("ok=exit+added", response.headers["location"])
+        with app.db() as conn:
+            row = conn.execute("SELECT * FROM exits").fetchone()
+        self.assertEqual(row["direction"], "accept")
+        self.assertEqual(row["mode"], "internet")
+        self.assertEqual(row["country"], "")
+
+    def test_a_dialing_exit_is_still_the_default(self):
+        conf = self.conf.replace(
+            "AllowedIPs = 10.9.2.2/32",
+            "AllowedIPs = 0.0.0.0/0\nEndpoint = provider:1",
+        )
+        self.login_admin()
+        response = self.client.post("/exits", data={
+            "name": "dial1", "mode": "internet", "priority": "10",
+            "routes": "", "dns": "", "comment": "", "nat": "on",
+            "conf": conf, "csrf_token": self.csrf("/exits/new"),
+        })
+        self.assertEqual(response.status_code, 303, response.text)
+        with app.db() as conn:
+            row = conn.execute("SELECT * FROM exits").fetchone()
+        self.assertEqual(row["direction"], "dial")
+
+    def test_an_accepted_exit_with_an_endpoint_is_refused(self):
+        conf = self.conf.replace(
+            "AllowedIPs = 10.9.2.2/32",
+            "AllowedIPs = 10.9.2.2/32\nEndpoint = provider:1",
+        )
+        response = self.create(conf=conf)
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("err=", response.headers["location"])
+        with app.db() as conn:
+            self.assertEqual(conn.execute(
+                "SELECT count(*) FROM exits").fetchone()[0], 0)
+
+
 class ExitPinTests(PanelTestCase):
     def setUp(self):
         super().setUp()

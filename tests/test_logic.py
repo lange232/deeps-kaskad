@@ -1118,6 +1118,70 @@ class UpstreamConfigSafetyTests(unittest.TestCase):
         self.assertNotIn("FancyHook", awgconf.render(conf, 1380))
 
 
+class AcceptedExitConfigTests(unittest.TestCase):
+    """S1 as the server for an exit that dials in from behind NAT."""
+
+    accept = (
+        "[Interface]\n"
+        "Address = 10.9.2.1/32\n"
+        "ListenPort = 51821\n"
+        "PrivateKey = server-private\n"
+        "Jc = 4\n"
+        "Jmin = 56\n"
+        "Jmax = 303\n"
+        "S1 = 72\n"
+        "S2 = 89\n"
+        "S3 = 100\n"
+        "S4 = 86\n"
+        "H1 = 382181016\n"
+        "H2 = 889879837\n"
+        "H3 = 1069808699\n"
+        "H4 = 2094405869\n"
+        "\n"
+        "[Peer]\n"
+        "PublicKey = node-public\n"
+        "AllowedIPs = 10.9.2.2/32\n"
+        "PersistentKeepalive = 25\n"
+    )
+
+    def test_an_accepted_exit_needs_a_port_and_no_endpoint(self):
+        self.assertEqual(awgconf.validate(self.accept, "accept"), [])
+
+    def test_the_same_config_is_invalid_as_a_dialing_exit(self):
+        errors = awgconf.validate(self.accept, "dial")
+        self.assertTrue(any("endpoint" in error.lower() for error in errors), errors)
+
+    def test_an_accepted_exit_refuses_an_endpoint(self):
+        conf = self.accept.replace(
+            "AllowedIPs = 10.9.2.2/32", "AllowedIPs = 10.9.2.2/32\nEndpoint = x:1"
+        )
+        errors = awgconf.validate(conf, "accept")
+        self.assertTrue(any("must not set Endpoint" in error for error in errors),
+                        errors)
+
+    def test_an_accepted_exit_needs_a_valid_listen_port(self):
+        for value in ("", "0", "70000", "abc"):
+            conf = self.accept.replace("ListenPort = 51821", f"ListenPort = {value}")
+            errors = awgconf.validate(conf, "accept")
+            self.assertTrue(any("ListenPort" in error for error in errors),
+                            (value, errors))
+
+    def test_rendering_keeps_the_listen_port_and_drops_the_endpoint(self):
+        text = awgconf.render(self.accept, 1340, direction="accept")
+        self.assertIn("ListenPort = 51821", text)
+        self.assertNotIn("Endpoint", text)
+
+    def test_a_dialing_exit_still_drops_a_stray_listen_port(self):
+        conf = self.accept.replace(
+            "AllowedIPs = 10.9.2.2/32",
+            "AllowedIPs = 0.0.0.0/0\nEndpoint = provider:1",
+        )
+        self.assertEqual(awgconf.validate(conf, "dial"), [])
+        text = awgconf.render(conf, 1340, direction="dial")
+        self.assertNotIn("ListenPort", text)
+        self.assertIn("Endpoint = provider:1", text)
+
+
 class NatTests(unittest.TestCase):
     def exit(self, iface, mode="internet", nat=1, enabled=1):
         return {"iface": iface, "mode": mode, "nat": nat, "enabled": enabled}

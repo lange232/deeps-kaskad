@@ -7,6 +7,7 @@
 <div class="page-meta">
   {{ exit_state(exit) }}
   <span class="oc-mono">{{ exit.iface }}</span>
+  {% if exit.direction == 'accept' %}<span class="oc-badge oc-badge--info">accepts node</span>{% endif %}
   {% if exit.country %}<span>· {{ exit.country }}</span>{% endif %}
   {% if exit.mode == 'internet' %}<span class="exit-markers">{{ exit_roles(exit) }}</span>{% endif %}
 </div>

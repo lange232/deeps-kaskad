@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An exit can be marked `direction=accept`: S1 listens on a fixed port and a
+  node behind NAT dials in, so the node needs no inbound port at all. The
+  existing provider exits keep `direction=dial` and behave as before.
+- The `exit_nat` role and `playbooks/exit-nat.yml` build such a node,
+  including NAT and forwarding; SSH is used only for management.
+
+
 ## [0.5.9] - 2026-11-29
 
 ### Fixed

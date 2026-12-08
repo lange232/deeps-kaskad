@@ -1,0 +1,12 @@
+---
+# Builds an exit node that lives behind NAT: the node dials S1, so it needs
+# no inbound port. S1's accepting exit (direction=accept) is created in the
+# panel; this playbook only touches the node.
+#
+#   ansible-playbook -i inventory.exit.yml playbooks/exit-nat.yml --check
+#   ansible-playbook -i inventory.exit.yml playbooks/exit-nat.yml
+- name: Exit node behind NAT
+  hosts: kaskad_nat_exits
+  become: true
+  roles:
+    - role: exit_nat

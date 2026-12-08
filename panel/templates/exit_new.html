@@ -59,6 +59,19 @@
           masquerade client addresses
         </span>
       </label>
+      <label class="oc-field">
+        <span class="oc-field__label">direction</span>
+        <span class="oc-select-wrap">
+          <select class="oc-select" name="direction">
+            <option value="dial" {{ 'selected' if (form.direction or 'dial') == 'dial' }}>S1 dials the provider</option>
+            <option value="accept" {{ 'selected' if form.direction == 'accept' }}>S1 accepts the node (behind NAT)</option>
+          </select>
+        </span>
+        <span class="oc-hint">
+          accept: the config needs ListenPort and no Endpoint; the node
+          connects to us.
+        </span>
+      </label>
       <label class="oc-field full">
         <span class="oc-field__label">provider config</span>
         <textarea class="oc-input oc-textarea" name="conf" required

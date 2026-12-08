@@ -247,6 +247,19 @@ the limit the proxy answers `connection not allowed` instead of dropping the
 socket. Relayed sockets are switched to `TCP_NODELAY`, so the small, frequent
 writes of interactive traffic do not wait on Nagle.
 
+## Exit behind NAT
+
+An exit does not need a public address of its own. Mark the exit as
+`direction=accept` on `/exits/new`: S1 then listens on the `ListenPort` from
+the config and the node dials in. The config has no `Endpoint`; WireGuard
+learns the node's address from its handshake, and `PersistentKeepalive` keeps
+the NAT mapping open.
+
+The node is built by `roles/exit_nat` and `playbooks/exit-nat.yml` (it needs
+root over the dedicated SSH port, but the data path is plain AmneziaWG). The
+exit keeps working like any other internet exit: routing, failover and health
+checks do not distinguish it from a provider exit.
+
 ## Failover
 
 Every 10 seconds each enabled internet exit is probed through its own

@@ -1,0 +1,9 @@
+---
+# Tagged always so a notified restart still runs under --tags code.
+- name: Restart the NAT exit interface
+  ansible.builtin.systemd:
+    name: "awg-quick@{{ kaskad_nat_exit_iface }}"
+    state: restarted
+    daemon_reload: true
+  tags: [always]
+  when: not ansible_check_mode

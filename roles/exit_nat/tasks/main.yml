@@ -1,0 +1,114 @@
+---
+- name: Supported distribution
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution == "Ubuntu"
+      - ansible_distribution_major_version | int >= 22
+    fail_msg: "role exit_nat is written for Ubuntu 22.04 and newer"
+
+- name: This host is a NAT exit, not S1
+  ansible.builtin.assert:
+    that:
+      - kaskad_role | default('') == 'nat_exit'
+    fail_msg: >-
+      set kaskad_role: nat_exit on every host of the kaskad_nat_exits group
+
+- name: The node knows where to dial
+  ansible.builtin.assert:
+    that:
+      - kaskad_nat_exit_endpoint | length > 0
+      - kaskad_nat_exit_server_public_key | length > 0
+    fail_msg: >-
+      set kaskad_nat_exit_endpoint (S1:port) and
+      kaskad_nat_exit_server_public_key for this node
+
+- name: Node key is on the control machine
+  ansible.builtin.stat:
+    path: "{{ kaskad_nat_exit_key_file }}"
+  delegate_to: localhost
+  become: false
+  register: kaskad_nat_exit_key_stat
+
+- name: Refuse to invent a key silently
+  ansible.builtin.assert:
+    that:
+      - kaskad_nat_exit_key_stat.stat.exists
+    fail_msg: >-
+      {{ kaskad_nat_exit_key_file }} is missing: generate it with
+      `awg genkey` and put the public half into the accepting exit on S1
+
+- name: Base packages
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    state: present
+    name:
+      - iproute2
+      - iptables
+      - curl
+      - dnsutils
+      - ca-certificates
+
+- name: AmneziaWG
+  ansible.builtin.import_role:
+    name: amneziawg
+
+- name: Kernel parameters
+  ansible.builtin.template:
+    src: 90-kaskad-exit-nat.conf.j2
+    dest: /etc/sysctl.d/90-kaskad-exit-nat.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: kaskad_nat_exit_sysctl
+
+- name: Apply kernel parameters
+  ansible.builtin.command: sysctl --system
+  changed_when: false
+  when: kaskad_nat_exit_sysctl.changed
+
+- name: AmneziaWG directory
+  ansible.builtin.file:
+    path: "{{ kaskad_awg_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Tunnel configuration
+  ansible.builtin.template:
+    src: awg0.conf.j2
+    dest: "{{ kaskad_awg_dir }}/{{ kaskad_nat_exit_iface }}.conf"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart the NAT exit interface
+  no_log: true
+
+- name: Interface enabled
+  ansible.builtin.systemd:
+    name: "awg-quick@{{ kaskad_nat_exit_iface }}"
+    enabled: true
+    state: started
+
+- name: Tunnel state
+  ansible.builtin.command: "awg show {{ kaskad_nat_exit_iface }}"
+  register: kaskad_nat_exit_show
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Public key of this node
+  ansible.builtin.command: awg pubkey
+  args:
+    stdin: "{{ lookup('file', kaskad_nat_exit_key_file) | trim }}"
+  register: kaskad_nat_exit_pubkey
+  changed_when: false
+  no_log: true
+
+- name: Node summary
+  ansible.builtin.debug:
+    msg:
+      - "public key: {{ kaskad_nat_exit_pubkey.stdout | default('check mode') }}"
+      - "dials: {{ kaskad_nat_exit_endpoint }}"
+      - "address: {{ kaskad_nat_exit_address }}"
+      - "{{ kaskad_nat_exit_show.stdout_lines | default(['check mode']) }}"

@@ -385,7 +385,8 @@ def init_db() -> None:
                 comment TEXT NOT NULL DEFAULT '',
                 country TEXT NOT NULL DEFAULT '',
                 table_num INTEGER NOT NULL DEFAULT 0,
-                nat INTEGER NOT NULL DEFAULT 1
+                nat INTEGER NOT NULL DEFAULT 1,
+                direction TEXT NOT NULL DEFAULT 'dial'
             );
             CREATE TABLE IF NOT EXISTS audit (
                 id INTEGER PRIMARY KEY,
@@ -429,6 +430,9 @@ def migrate(conn: sqlite3.Connection, existing: set[str]) -> None:
         ("country", "ALTER TABLE exits ADD COLUMN country TEXT NOT NULL DEFAULT ''"),
         ("table_num", "ALTER TABLE exits ADD COLUMN table_num INTEGER NOT NULL DEFAULT 0"),
         ("nat", "ALTER TABLE exits ADD COLUMN nat INTEGER NOT NULL DEFAULT 1"),
+        # dial: S1 is the client and the peer has an Endpoint. accept: S1 is
+        # the server for a node behind NAT, the peer connects to us.
+        ("direction", "ALTER TABLE exits ADD COLUMN direction TEXT NOT NULL DEFAULT 'dial'"),
     ):
         if name not in cols:
             conn.execute(ddl)
@@ -1391,7 +1395,8 @@ def free_iface(conn) -> str:
 def apply_exit(c: dict, row) -> str:
     path = Path(c["awg_dir"]) / f"{row['iface']}.conf"
     routes = [x.strip() for x in (row["routes"] or "").split(",") if x.strip()]
-    path.write_text(awgconf.render(row["conf"], c["exit_mtu"], routes or None))
+    path.write_text(awgconf.render(row["conf"], c["exit_mtu"], routes or None,
+                                   row["direction"] if "direction" in row.keys() else "dial"))
     os.chmod(path, 0o600)
     unit = f"awg-quick@{row['iface']}"
     run(["systemctl", "enable", unit])
@@ -2230,6 +2235,7 @@ def create_exit(
     comment: str = Form(""),
     country: str = Form(""),
     nat: str = Form(""),
+    direction: str = Form("dial"),
     conf: str = Form(...),
     csrf_token: str = Form(...),
 ):
@@ -2249,7 +2255,10 @@ def create_exit(
         return fail("comment: up to 120 characters")
     if len(country) > 40:
         return fail("country: up to 40 characters")
-    errors = awgconf.validate(conf)
+    direction = direction.strip() or "dial"
+    if direction not in ("dial", "accept"):
+        return fail("unknown exit direction")
+    errors = awgconf.validate(conf, direction)
     if errors:
         return fail("; ".join(errors))
 
@@ -2307,11 +2316,11 @@ def create_exit(
         iface = free_iface(conn)
         cur = conn.execute(
             "INSERT INTO exits (name, iface, priority, enabled, conf, created_at, "
-            "mode, routes, dns, comment, country, table_num, nat) "
-            "VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+            "mode, routes, dns, comment, country, table_num, nat, direction) "
+            "VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
             (name, iface, prio, conf, datetime.now(timezone.utc).isoformat(timespec="seconds"),
              mode, ", ".join(nets), dns.strip(), comment, country,
-             1 if mode == "internet" or nat else 0),
+             1 if mode == "internet" or nat else 0, direction),
         )
         eid = cur.lastrowid
         if mode == "routes":

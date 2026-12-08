@@ -1,0 +1,18 @@
+---
+# An exit node behind NAT: it dials S1, so no inbound port is needed on the
+# node side. S1 runs the accepting interface; see the panel's exit with
+# direction=accept. SSH (a dedicated port in the inventory) is management
+# only: the data path is plain AmneziaWG.
+kaskad_nat_exit_iface: awg0
+kaskad_nat_exit_address: 10.9.2.2/32
+kaskad_nat_exit_net: 10.9.2.0/24
+kaskad_nat_exit_mtu: 1420
+kaskad_nat_exit_keepalive: 25
+# Public address of S1 and the port its accepting interface listens on.
+kaskad_nat_exit_endpoint: ""
+# Public key of that S1 interface: the node must know who it dials.
+kaskad_nat_exit_server_public_key: ""
+# Private half of the node key, kept on the control machine in state/.
+kaskad_nat_exit_key_file: "{{ playbook_dir | dirname }}/state/exit-nat/node.key"
+kaskad_nat_exit_wan: "{{ ansible_default_ipv4.interface }}"
+kaskad_nat_exit_params: {}
