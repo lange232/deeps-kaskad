@@ -671,6 +671,69 @@ class AccountCheckTests(PanelTestCase):
 
 
 
+class ExitRenameTests(PanelTestCase):
+    conf = (
+        "[Interface]\nAddress = 10.8.1.99/32\nPrivateKey = private\n"
+        "\n[Peer]\nPublicKey = public\nEndpoint = host:1\n"
+        "AllowedIPs = 0.0.0.0/0\n"
+    )
+
+    def seed_exit(self, name="old-name", iface="awg1"):
+        with app.db() as conn:
+            return conn.execute(
+                "INSERT INTO exits (name, iface, priority, enabled, conf, "
+                "created_at, mode, routes, dns, comment, country, table_num, "
+                "nat, direction) VALUES (?, ?, 10, 1, ?, 'now', "
+                "'internet', '', '', '', '', 0, 1, 'dial')",
+                (name, iface, self.conf),
+            ).lastrowid
+
+    def rename(self, eid, name):
+        return self.client.post(f"/exits/{eid}/name", data={
+            "name": name, "csrf_token": self.csrf(f"/exits/{eid}"),
+        })
+
+    def stored_name(self, eid):
+        with app.db() as conn:
+            return conn.execute(
+                "SELECT name FROM exits WHERE id = ?", (eid,)
+            ).fetchone()[0]
+
+    def test_an_exit_is_renamed(self):
+        eid = self.seed_exit()
+        self.login_admin()
+        response = self.rename(eid, "new-name")
+        self.assertEqual(response.status_code, 303, response.text)
+        self.assertIn("ok=name+updated", response.headers["location"])
+        self.assertEqual(self.stored_name(eid), "new-name")
+
+    def test_an_invalid_name_is_refused(self):
+        eid = self.seed_exit()
+        self.login_admin()
+        response = self.rename(eid, "bad name!")
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("err=", response.headers["location"])
+        self.assertEqual(self.stored_name(eid), "old-name")
+
+    def test_a_taken_name_is_refused(self):
+        eid = self.seed_exit()
+        other = self.seed_exit(name="taken", iface="awg2")
+        self.login_admin()
+        response = self.rename(eid, "taken")
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("err=", response.headers["location"])
+        self.assertEqual(self.stored_name(eid), "old-name")
+
+    def test_renaming_needs_an_administrator(self):
+        eid = self.seed_exit()
+        response = self.client.post(f"/exits/{eid}/name", data={
+            "name": "new-name", "csrf_token": "x",
+        })
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["location"], "/login")
+        self.assertEqual(self.stored_name(eid), "old-name")
+
+
 class AcceptedExitTests(PanelTestCase):
     conf = (
         "[Interface]\n"

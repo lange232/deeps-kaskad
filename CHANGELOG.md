@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- An exit can be renamed from its page; the interface, routing and grants
+  stay as they are, only the label changes.
 - An exit can be marked `direction=accept`: S1 listens on a fixed port and a
   node behind NAT dials in, so the node needs no inbound port at all. The
   existing provider exits keep `direction=dial` and behave as before.

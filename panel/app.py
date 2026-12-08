@@ -102,6 +102,7 @@ AUDIT_LABELS = {
     "api_login": "App sign-in",
     "api_login_failed": "App sign-in failed",
     "exit_added": "Exit added",
+    "exit_renamed": "Exit renamed",
     "exit_details": "Exit details updated",
     "exit_nat": "Exit NAT updated",
     "exit_toggle": "Exit availability changed",
@@ -2338,6 +2339,41 @@ def create_exit(
             conn.execute("UPDATE exits SET enabled = 0 WHERE id = ?", (row["id"],))
         return fail(f"{name}: {error}. Exit disabled, check the config")
     return RedirectResponse(f"/exits/{row['id']}?ok=exit+added", status_code=303)
+
+
+@app.post("/exits/{eid}/name")
+def rename_exit(
+    request: Request,
+    eid: int,
+    name: str = Form(""),
+    csrf_token: str = Form(...),
+):
+    token = require_admin(request)
+    if not hmac.compare_digest(csrf_token, csrf(token)):
+        raise HTTPException(status_code=400, detail="csrf")
+    name = name.strip()
+    if not NAME_RE.match(name):
+        return RedirectResponse(
+            f"/exits/{eid}?err="
+            + quote("name: latin letters, digits, dot, dash; up to 32 characters"),
+            status_code=303,
+        )
+    with db() as conn:
+        row = conn.execute("SELECT * FROM exits WHERE id = ?", (eid,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404)
+        taken = conn.execute(
+            "SELECT id FROM exits WHERE name = ? AND id != ?", (name, eid)
+        ).fetchone()
+        if taken:
+            return RedirectResponse(
+                f"/exits/{eid}?err="
+                + quote("an exit with this name already exists"),
+                status_code=303,
+            )
+        conn.execute("UPDATE exits SET name = ? WHERE id = ?", (name, eid))
+    audit("exit_renamed", f"{row['name']} -> {name}")
+    return RedirectResponse(f"/exits/{eid}?ok=name+updated", status_code=303)
 
 
 @app.post("/exits/{eid}/details")

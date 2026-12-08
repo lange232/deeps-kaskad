@@ -89,6 +89,17 @@
       {% endif %}
     </div>
 
+    <form method="post" action="/exits/{{ exit.id }}/name" style="margin-top:18px; max-width:420px">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <label class="oc-field" style="max-width:280px">
+        <span class="oc-field__label">name</span>
+        <input class="oc-input" type="text" name="name" maxlength="32" required
+               value="{{ exit.name }}" spellcheck="false">
+        <span class="oc-hint">latin letters, digits, dot and dash; the interface does not change</span>
+      </label>
+      <button class="oc-btn oc-btn--outline" style="margin-top:10px">rename</button>
+    </form>
+
     <form method="post" action="/exits/{{ exit.id }}/details" style="margin-top:18px; max-width:420px">
       <input type="hidden" name="csrf_token" value="{{ csrf }}">
       <label class="oc-field" style="max-width:280px">
