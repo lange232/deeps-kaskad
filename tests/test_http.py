@@ -1293,6 +1293,16 @@ class ExitCreationTests(PanelTestCase):
         self.assertEqual(response.status_code, 303)
         self.assertEqual(self.stored_exit()["routes"], "")
 
+    def test_a_failed_apply_does_not_leave_a_disabled_exit(self):
+        with mock.patch.object(app, "apply_exit", return_value="boom"):
+            response = self.create(mode="internet")
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("err=", response.headers["location"])
+        self.assertIn("Nothing%20was%20saved", response.headers["location"])
+        with app.db() as conn:
+            self.assertEqual(conn.execute(
+                "SELECT count(*) FROM exits").fetchone()[0], 0)
+
 
 class AdminPingTests(PanelTestCase):
     def test_configuration_diagnosis_distinguishes_tunnel_and_internet(self):

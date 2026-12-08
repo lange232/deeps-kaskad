@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A failed exit creation is rolled back: the panel removes the half-created
+  exit and its interface instead of leaving a disabled row, and points at the
+  unit journal for the reason.
 - The `exit_nat` role adds the route back to S1 (`10.9.2.1/32` via the tunnel).
   With `Table = off` the node otherwise sent replies to its default gateway,
   and an accepted exit stayed `alive: false`.

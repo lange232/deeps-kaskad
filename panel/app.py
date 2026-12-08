@@ -2462,8 +2462,17 @@ def create_exit(
     audit("exit_added", f"{name} {iface} {mode}")
     if error:
         with db() as conn:
-            conn.execute("UPDATE exits SET enabled = 0 WHERE id = ?", (row["id"],))
-        return fail(f"{name}: {error}. Exit disabled, check the config")
+            conn.execute("DELETE FROM exits WHERE id = ?", (row["id"],))
+            conn.execute("DELETE FROM account_exits WHERE exit_id = ?", (row["id"],))
+            conn.execute("DELETE FROM client_exits WHERE exit_id = ?", (row["id"],))
+            conn.execute("DELETE FROM client_internet_exits WHERE exit_id = ?", (row["id"],))
+            routing.release_table(conn, "exit", row["id"])
+        remove_exit(row)
+        apply_routing()
+        return fail(
+            f"{name}: {error}. Nothing was saved; "
+            f"check journalctl -u awg-quick@{iface}"
+        )
     return RedirectResponse(f"/exits/{row['id']}?ok=exit+added", status_code=303)
 
 
@@ -2567,9 +2576,18 @@ def create_accept_exit(request: Request, name: str, prio: int, country: str,
     audit("exit_added", f"{name} {iface} accept")
     if error:
         with db() as conn:
-            conn.execute("UPDATE exits SET enabled = 0 WHERE id = ?", (eid,))
+            conn.execute("DELETE FROM exits WHERE id = ?", (eid,))
+            conn.execute("DELETE FROM account_exits WHERE exit_id = ?", (eid,))
+            conn.execute("DELETE FROM client_exits WHERE exit_id = ?", (eid,))
+            conn.execute("DELETE FROM client_internet_exits WHERE exit_id = ?", (eid,))
+            routing.release_table(conn, "exit", eid)
+        remove_exit(row)
+        apply_routing()
         return RedirectResponse(
-            "/exits/new?err=" + quote(f"{name}: {error}. Exit disabled"),
+            "/exits/new?err=" + quote(
+                f"{name}: {error}. Nothing was saved; "
+                f"check journalctl -u awg-quick@{iface}"
+            ),
             status_code=303,
         )
     endpoint = f"{c.get('endpoint') or 'vpn.example.com'}:{port}"
