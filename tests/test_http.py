@@ -8,9 +8,11 @@ The system side (awg, systemctl, ip) is mocked: these tests only check the
 request handling, the database state and the transaction boundaries.
 """
 import hashlib
+import ipaddress
 import json
 import os
 import re
+import socket
 import sqlite3
 import struct
 import subprocess
@@ -722,6 +724,9 @@ class AcceptGenerationTests(PanelTestCase):
         port = server_extra["listenport"]
         self.assertIn(f":{port}", dl.text)
         self.assertIn(f"Address = {node['iface']['Address']}", dl.text)
+        self.assertIn("MTU = 1280", dl.text)
+        self.assertIn("ip route replace", dl.text)
+        self.assertIn("ip route del", dl.text)
         self.assertTrue(node["peers"][0]["PublicKey"].startswith("public-"),
                         node["peers"][0]["PublicKey"])
 
@@ -737,6 +742,23 @@ class AcceptGenerationTests(PanelTestCase):
         port = lambda data: dict((k.lower(), v) for k, v in data["extra"])["listenport"]
         self.assertNotEqual(port(a), port(b))
         self.assertNotEqual(a["iface"]["Address"], b["iface"]["Address"])
+
+    def test_a_busy_udp_port_is_skipped(self):
+        with mock.patch.object(app, "udp_port_free", side_effect=[False, True]) as probe:
+            with mock.patch.object(app.secrets, "randbelow", side_effect=[0, 1]):
+                with app.db() as conn:
+                    self.assertEqual(app.accept_port(conn), 30001)
+        self.assertEqual(probe.call_args_list, [mock.call(30000), mock.call(30001)])
+
+    def test_udp_port_free_sees_a_bound_socket(self):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            sock.bind(("127.0.0.1", 0))
+            self.assertFalse(app.udp_port_free(sock.getsockname()[1]))
+            port = sock.getsockname()[1]
+        finally:
+            sock.close()
+        self.assertTrue(app.udp_port_free(port))
 
     def test_a_bad_wan_is_refused(self):
         response = self.create(wan="eth0; rm -rf /")
@@ -775,6 +797,20 @@ class AcceptGenerationTests(PanelTestCase):
         download = self.client.get(f"/exits/{eid}/node-config.conf?key={key}")
         self.assertEqual(download.status_code, 200)
         self.assertIn("-o ens3 -j MASQUERADE", download.text)
+
+    def test_reissue_refuses_a_non_default_peer(self):
+        self.create()
+        original = self.stored()
+        conf = original["conf"].replace("AllowedIPs = 0.0.0.0/0",
+                                        "AllowedIPs = 10.9.1.2/32")
+        with app.db() as conn:
+            conn.execute("UPDATE exits SET conf = ? WHERE id = ?",
+                         (conf, original["id"]))
+        response = self.client.post(
+            f"/exits/{original['id']}/node-config/reissue",
+            data={"csrf_token": self.csrf(f"/exits/{original['id']}"), "wan": "eth0"},
+        )
+        self.assertIn("err=", response.headers["location"])
 
     def test_reissue_restores_the_original_config_if_start_fails(self):
         self.create()

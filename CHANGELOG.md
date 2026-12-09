@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The generated node config follows the smaller of `exit_mtu` and the client
+  MTU, so a 1420-byte node does not feed packets into a 1280-byte client
+  tunnel.
+- A free UDP port for an accepting exit is verified with a real bind, so a
+  port already held by another AWG interface or process is skipped.
+- The node route to S1 uses `ip route replace`, and a reissued node key only
+  accepts the standard `AllowedIPs = 0.0.0.0/0` peer setup.
+
+
 ## [0.5.10] - 2026-12-08
 
 ### Added
