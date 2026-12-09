@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.11] - 2026-12-09
+
 ### Fixed
 
 - The generated node config follows the smaller of `exit_mtu` and the client
