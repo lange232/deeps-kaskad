@@ -5116,7 +5116,8 @@ def me_logout_all(request: Request, csrf_token: str = Form(...)):
 
 # ------------------------------------------------------------- mobile API
 #
-# Bearer-token API for the mobile app (a WireGuard Android fork). The app
+# Bearer-token API for the client apps (deeps-kaskad-awg, an AmneziaWG Android
+# fork). The app
 # signs in with the same email/password as the /me page, gets a long-lived
 # token, and manages its own configurations. Admin accounts are not accepted
 # here: the app only ever needs client configurations.

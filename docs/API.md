@@ -1,7 +1,8 @@
 # Panel HTTP API
 
 Reference for the HTTP interface of a deployed kaskad panel. It covers the
-bearer-token API used by the Android client, the public monitoring endpoints
+bearer-token API used by the Android client (deeps-kaskad-awg), the public
+monitoring endpoints
 and the internal endpoint the panel's own pages poll. The HTML administration
 and cabinet pages are not part of this API: they use a session cookie, HTML
 forms and a CSRF token.
@@ -704,7 +705,7 @@ or the release.
 
 ### GET /api/android
 
-Update check for the Android client. It needs no token: the client asks before
+Update check for the Android client (deeps-kaskad-awg). It needs no token: the client asks before
 it signs in. The answer describes the APK that `/download/android` serves.
 
 ```json

@@ -478,8 +478,9 @@
     - kaskad_backup_dir_stat.stat.exists
     - (kaskad_backup_files.matched | default(0)) == 0
 
-# The Android client is not part of this deploy. It is a release artifact of
-# the client repository, placed on the host as /var/lib/kaskad/app.apk outside
-# Ansible: the panel reads its version and digest from that file on request.
+# The Android client is not part of this deploy. It is a build artifact of
+# the deeps-kaskad-awg repository (AmneziaWG-based Android app), placed on the
+# host as /var/lib/kaskad/app.apk outside Ansible: the panel reads its version
+# and digest from that file on request.
 # Keeping a copy in the server repo once replaced a newer client on a stand,
 # so the deploy deliberately does not know about the file at all.

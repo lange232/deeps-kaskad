@@ -14,8 +14,9 @@ client ──plain WG──> S1 ──AmneziaWG/WG──> exit N ──> interne
 
 ## Accounts and configurations
 
-The account is the email. It signs in at the panel and in the Android app,
-owns its WireGuard configurations and holds the access to exits:
+The account is the email. It signs in at the panel and in the Android app
+(deeps-kaskad-awg), owns its WireGuard configurations and holds the access
+to exits:
 
 ```
 account alice@example.com
@@ -523,7 +524,8 @@ Access mode is controlled by `kaskad_panel_expose`: `lan` keeps the port open,
 
 ### Mobile API
 
-A small bearer-token API for the mobile app (a WireGuard Android fork). It
+A small bearer-token API for the mobile app (deeps-kaskad-awg, an AmneziaWG
+Android fork). It
 uses the same accounts as `/me`; the administrator login is not accepted.
 Form-encoded requests, JSON responses, the same sign-in limits and fail2ban
 logging as the web login (`via=api` in the journal line).
@@ -603,16 +605,17 @@ with a password change or "sign out everywhere".
 
 ### Android client
 
-The panel distributes the companion Android app, the
-[deeps-kaskad-client](https://github.com/lange232/deeps-kaskad-client) fork of
-WG Tunnel. The APK is a release artifact of that repository and is not kept in
-this one; the deploy neither ships nor replaces it. Put the file on the host
-itself:
+The panel distributes the companion Android app,
+[deeps-kaskad-awg](https://github.com/lange232/deeps-kaskad-awg), built on
+[AmneziaWG for Android](https://github.com/amnezia-vpn/amneziawg-android).
+The APK is a build artifact of that repository (see its `artifacts/`, e.g.
+`omega-0.5.0.apk`) and is not kept in this one; the deploy neither ships nor
+replaces it. Put the file on the host itself:
 
 ```bash
-scp deepskaskad-standalone-v0.4.10-arm64.apk user@host:/tmp/
+scp omega-0.5.0.apk user@host:/tmp/
 ssh user@host 'sudo install -o root -g root -m 0644 \
-    /tmp/deepskaskad-standalone-v0.4.10-arm64.apk /var/lib/kaskad/app.apk.new &&
+    /tmp/omega-0.5.0.apk /var/lib/kaskad/app.apk.new &&
     sudo mv -f /var/lib/kaskad/app.apk.new /var/lib/kaskad/app.apk'
 ```
 
