@@ -10,7 +10,7 @@
 set -euo pipefail
 
 REMOTE=${KASKAD_STANDBY_REMOTE:-}
-KEY=${KASKAD_STANDBY_KEY:-$HOME/.ssh/kaskad-standby}
+KEY=${KASKAD_STANDBY_KEY:-${HOME:-/root}/.ssh/kaskad-standby}
 DEST=${KASKAD_STANDBY_DIR:-/var/lib/kaskad-standby}
 QUIET=${1:-}
 [ -n "$REMOTE" ] || {

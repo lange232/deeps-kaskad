@@ -41,7 +41,7 @@ if [ -n "$CHECK" ]; then
     echo "panel state:  ok"
     echo "interfaces:   $(ls "$DEST/root/etc/amnezia/amneziawg"/awg*.conf 2>/dev/null | wc -l) configs"
     source=${KASKAD_STANDBY_REMOTE:-$(sed -n 's/^source=//p' "$DEST/MANIFEST")}
-    key=${KASKAD_STANDBY_KEY:-$HOME/.ssh/kaskad-standby}
+    key=${KASKAD_STANDBY_KEY:-${HOME:-/root}/.ssh/kaskad-standby}
     if ssh -o BatchMode=yes -o ConnectTimeout=5 -i "$key" "$source" true 2>/dev/null; then
         echo "source:       still reachable - take over only after it is really down,"
         echo "              or its exits will fight this host for the provider session"
