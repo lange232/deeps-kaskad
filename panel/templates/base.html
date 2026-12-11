@@ -1,11 +1,12 @@
 <!doctype html>
-{% from "_icons.html" import sun, moon %}
+{% from "_icons.html" import sun, moon, brand_mark %}
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}deeps kaskad{% endblock %}</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="alternate icon" href="/static/favicon.ico">
 <link rel="stylesheet" href="/static/theme.css">
 <link rel="stylesheet" href="/static/components.css">
 <style>
@@ -480,6 +481,7 @@
 <header class="oc-topbar">
   <div class="oc-topbar__left">
     <a class="oc-brand" href="{{ '/me' if role == 'user' else '/' }}" style="text-decoration:none">
+      {{ brand_mark() }}
       <span class="oc-brand__dim">deeps</span><span class="oc-brand__mark">kaskad</span>
     </a>
   </div>

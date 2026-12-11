@@ -89,6 +89,23 @@
   color: var(--ui-brand);
 }
 
+/* Product mark: the flat cascade on dark backgrounds, mono-black on light. */
+.oc-brand__img {
+  display: inline-block;
+  width: 30px;
+  height: auto;
+  align-self: center;
+}
+.oc-brand__img--light {
+  display: none;
+}
+[data-theme="light"] .oc-brand__img--light {
+  display: inline-block;
+}
+[data-theme="light"] .oc-brand__img--dark {
+  display: none;
+}
+
 .oc-section {
   margin-top: 32px;
 }

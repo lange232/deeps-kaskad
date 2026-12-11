@@ -58,3 +58,10 @@
   <path d="M20 13.5A8 8 0 1 1 10.5 4a6.5 6.5 0 0 0 9.5 9.5z"/>
 </svg>
 {% endmacro %}
+
+{# Product mark from the brand kit (deeps-kaskad-branding/logo/):
+   cascade-flat on dark backgrounds, mono-black on light ones. #}
+{% macro brand_mark(size=30) %}
+<img class="oc-brand__img oc-brand__img--dark" src="/static/brand-mark-dark.svg" alt="" width="{{ size }}" aria-hidden="true">
+<img class="oc-brand__img oc-brand__img--light" src="/static/brand-mark-light.svg" alt="" width="{{ size }}" aria-hidden="true">
+{% endmacro %}

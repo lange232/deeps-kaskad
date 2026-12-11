@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Panel branding from the brand kit: the cascade mark in the header and on
+  the sign-in page (flat on dark theme, mono-black on light), and the
+  favicon plus `.ico` fallback.
+
 ### Fixed
 
 - The cabinet configurations page shows the `used / limit` count and says
