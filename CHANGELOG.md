@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The cabinet configurations page shows the `used / limit` count and says
+  `limit reached` instead of silently hiding the button, and the handshake
+  time is rendered on the server instead of waiting for the first live tick.
+
+
 ## [0.5.11] - 2026-12-09
 
 ### Fixed

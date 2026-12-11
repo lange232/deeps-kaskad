@@ -96,6 +96,26 @@ def human_ts(value) -> str:
     return text[:16] + " UTC"
 
 
+def human_ago(value, now: int | None = None) -> str:
+    """Relative time like the live ticker: '5m ago', 'no data' when empty."""
+    if not value:
+        return "no data"
+    now = int(time.time()) if now is None else now
+    try:
+        delta = now - int(value)
+    except (TypeError, ValueError):
+        return "no data"
+    if delta < 0:
+        delta = 0
+    if delta < 60:
+        return f"{delta}s ago"
+    if delta < 3600:
+        return f"{delta // 60}m ago"
+    if delta < 86400:
+        return f"{delta // 3600}h ago"
+    return f"{delta // 86400}d ago"
+
+
 AUDIT_LABELS = {
     "login": "Panel sign-in",
     "login_failed": "Panel sign-in failed",
@@ -166,6 +186,7 @@ templates = Jinja2Templates(directory=str(BASE / "templates"))
 templates.env.filters["ts"] = human_ts
 templates.env.filters["audit_label"] = audit_label
 templates.env.filters["cidr_lines"] = lambda value: (value or "").replace(",", "\n")
+templates.env.filters["rel"] = human_ago
 # Lists show the artwork of built-in presets too, which lives in the repository
 # rather than in the row.
 templates.env.filters["preset_icon"] = lambda item: (

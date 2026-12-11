@@ -1065,6 +1065,38 @@ class CabinetExitStateTests(PanelTestCase):
         self.assertIn("config-state config-state--up", page)
         self.assertNotIn(">online<", page)
 
+    def test_me_shows_the_configuration_count_and_the_limit(self):
+        aid, cid = self.seed_client(max_configs=5)
+        self.login("c1@example.com", USER_PASSWORD)
+        page = self.client.get("/me").text
+        self.assertIn("1 / 5", page)
+        self.assertIn('href="/me/configs/new"', page)
+
+    def test_me_explains_why_no_new_configuration_button(self):
+        aid, cid = self.seed_client(max_configs=1)
+        self.login("c1@example.com", USER_PASSWORD)
+        page = self.client.get("/me").text
+        self.assertIn("1 / 1", page)
+        self.assertNotIn('href="/me/configs/new"', page)
+        self.assertIn("limit reached", page)
+
+    def test_me_renders_the_handshake_without_waiting_for_the_ticker(self):
+        aid, cid = self.seed_client()
+        self.login("c1@example.com", USER_PASSWORD)
+        now = int(time.time())
+        live = {"ok": True, "device": {}, "peers": {"pubkey": {
+            "endpoint": "77.88.99.3:51820", "handshake": now - 90,
+            "rx": 1, "tx": 1}}}
+        with mock.patch.object(app, "iface_dump", return_value=live):
+            page = self.client.get("/me").text
+        self.assertIn("1m ago", page)
+
+    def test_me_shows_no_data_for_a_configuration_that_never_connected(self):
+        aid, cid = self.seed_client()
+        self.login("c1@example.com", USER_PASSWORD)
+        page = self.client.get("/me").text
+        self.assertIn(">no data<", page)
+
     def test_me_marks_a_silent_configuration_with_a_red_dot(self):
         aid, cid = self.seed_client()
         self.login("c1@example.com", USER_PASSWORD)
