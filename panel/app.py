@@ -5238,10 +5238,15 @@ def api_login(request: Request, email: str = Form(""), password: str = Form(...)
 def api_me(request: Request):
     _, account = api_user(request)
     configs = api_configs(account)
+    c = cfg()
     return {
         "email": account["email"],
         "client": configs[0] if configs else None,
         "configs": configs,
+        "panel": {
+            "version": c.get("version", "dev"),
+            "commit": c.get("commit", ""),
+        },
     }
 
 

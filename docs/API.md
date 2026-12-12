@@ -134,6 +134,17 @@ Requires a bearer token. Returns the same account view without a token:
 }
 ```
 
+`panel` carries the server release the client talks to:
+
+```json
+{
+  "panel": {"version": "0.5.12", "commit": "abc1234"}
+}
+```
+
+Clients must ignore unknown keys; `version`/`commit` may be `"dev"`/empty on
+non-release builds.
+
 ---
 
 ### POST /api/logout

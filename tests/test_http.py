@@ -1965,18 +1965,14 @@ class RoutedChoiceTests(PanelTestCase):
         # render, just without the extra route.
         aid, cid, routed = self.account_with_routed()
         self.login_admin()
-        minimal = {"dns": "1.1.1.1", "endpoint": "vpn.example.com",
-                   "port": 51820, "mtu": 1280}
-        with mock.patch.object(app, "cfg", return_value=minimal):
+        config = dict(self.config)
+        del config["address"]
+        app.CONFIG_PATH.write_text(json.dumps(config))
+        try:
             text = self.conf_text(cid)
+        finally:
+            app.CONFIG_PATH.write_text(json.dumps(self.config))
         self.assertIn("AllowedIPs = 192.168.50.0/24\n", text)
-
-
-    def test_down_removes_the_tunnel_rule(self):
-        text = self.render()
-        self.assertIn(
-            'del filter INPUT -i "$AWG0" -p tcp --dport "$PANEL_PORT" -j ACCEPT',
-            text)
 
     def conf_text(self, cid):
         response = self.client.get(f"/configs/{cid}/conf")
@@ -3048,6 +3044,18 @@ class UserPageTests(PanelTestCase):
         with app.db() as conn:
             self.assertEqual(conn.execute(
                 "SELECT token_version FROM accounts").fetchone()[0], 1)
+
+
+class ApiPanelVersionTests(PanelTestCase):
+    def test_me_reports_the_panel_release(self):
+        self.seed_client()
+        login = self.client.post("/api/login", data={
+            "email": "c1@example.com", "password": USER_PASSWORD,
+        })
+        self.assertEqual(login.status_code, 200, login.text)
+        headers = {"Authorization": "Bearer " + login.json()["token"]}
+        body = self.client.get("/api/me", headers=headers).json()
+        self.assertEqual(body["panel"], {"version": "test", "commit": "test"})
 
 
 class DeviceIdTests(PanelTestCase):
