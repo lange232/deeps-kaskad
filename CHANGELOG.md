@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.13] - 2026-12-12
+
 ### Added
 
 - Subnets-only configurations route the S1 tunnel address (`10.80.0.1/32`)
