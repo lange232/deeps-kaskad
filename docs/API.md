@@ -18,7 +18,8 @@ forms and a CSRF token.
   its SAN; a Let's Encrypt certificate covers only the domain, so the client
   will see a hostname mismatch and must decide trust itself.
 - API prefix: `/api/`.
-- Panel version at the time of writing: `0.4.x`.
+- Panel version at the time of writing: `0.5.x`; the exact release is
+  reported by `/api/me` (`panel.version`).
 
 ## Conventions
 
@@ -130,20 +131,15 @@ Requires a bearer token. Returns the same account view without a token:
 {
   "email": "user@example.com",
   "client": null,
-  "configs": []
+  "configs": [],
+  "panel": {"version": "<version>", "commit": "<commit>"}
 }
 ```
 
-`panel` carries the server release the client talks to:
-
-```json
-{
-  "panel": {"version": "0.5.12", "commit": "abc1234"}
-}
-```
-
-Clients must ignore unknown keys; `version`/`commit` may be `"dev"`/empty on
-non-release builds.
+`panel` carries the server release the client talks to. The object is absent
+on older panels, so its presence is the safe feature marker. Clients must
+ignore unknown keys; `version`/`commit` may be `"dev"`/empty on non-release
+builds.
 
 ---
 
