@@ -10,16 +10,35 @@ forms and a CSRF token.
 - Base URL: `https://<host>:<port>` (TLS with a Let's Encrypt or self-signed
   certificate). The port comes from the host inventory (`kaskad_panel_port`);
   `8080` is the default and `443` is common. Examples below use `:8080`.
-- Inside the tunnel the same panel answers at `https://10.80.0.1:<port>`
-  (the S1 address from the configuration's `gateway` field). Clients with an
-  active connection should prefer this address: it does not depend on the
-  exits, and the SOCKS5 proxy must be bypassed for it (tunnel destinations
-  are refused there). The self-signed certificate includes `10.80.0.1` in
-  its SAN; a Let's Encrypt certificate covers only the domain, so the client
-  will see a hostname mismatch and must decide trust itself.
+- Inside the tunnel the same panel answers at `https://<gateway>:<port>`;
+  see [In-tunnel base URL](#in-tunnel-base-url).
 - API prefix: `/api/`.
 - Panel version at the time of writing: `0.5.x`; the exact release is
   reported by `/api/me` (`panel.version`).
+
+## In-tunnel base URL
+
+When the tunnel is up, prefer `https://<gateway>:<port>/api/` over the public
+URL. `<gateway>` is the `gateway` field of the configuration object (usually
+`10.80.0.1`), and `<port>` is the same panel port as in the public URL. Fall
+back to the public URL when the in-tunnel address is unreachable.
+
+- Connect directly. Do not use the panel's SOCKS5 proxy for these requests:
+  it refuses destinations inside the tunnel network. Bypass the proxy for
+  `10.80.0.1`.
+- TLS: a self-signed certificate includes `10.80.0.1` in its SAN, so the
+  name check passes. A Let's Encrypt certificate covers only the domain, so
+  an IP request sees a hostname mismatch. This is expected: the tunnel
+  already authenticates the server by its WireGuard key, and the client
+  decides whether to accept or pin the certificate.
+- Internet configurations route the address through `0.0.0.0/0`.
+  Subnets-only configurations get an explicit `10.80.0.1/32` in
+  `AllowedIPs` when the panel generates the `.conf`. No extra client route
+  or DNS entry is needed. Configurations imported before 0.5.13 keep their
+  old `AllowedIPs`; re-download the `.conf` to get the route.
+- No new fields are required: the same paths, fields and bearer token work
+  for both addresses. `/api/me` returns an additional
+  `panel: {version, commit}` object since 0.5.13; clients may ignore it.
 
 ## Conventions
 
