@@ -1720,7 +1720,11 @@ def write_routed_choice(conn, cl, chosen: set[int]) -> None:
 
 
 def config_access(c: dict, cl) -> tuple[str, list[str]]:
-    """AllowedIPs and DNS for the configuration, depending on its class."""
+    """AllowedIPs and DNS for the configuration, depending on its class.
+
+    The S1 tunnel address always goes through the tunnel as well, so a
+    client with an active connection reaches the panel API at it.
+    """
     networks: list[str] = []
     dns: list[str] = []
     for ex in config_routed_exits(cl):
@@ -1737,6 +1741,9 @@ def config_access(c: dict, cl) -> tuple[str, list[str]]:
         return "0.0.0.0/0", [d.strip() for d in c["dns"].split(",") if d.strip()]
     if not networks:
         raise ValueError("configuration has neither internet nor subnets assigned")
+    server = (c.get("address") or "").strip()
+    if server and f"{server}/32" not in networks:
+        networks.append(f"{server}/32")
     return ", ".join(networks), dns[:2]
 
 

@@ -530,6 +530,17 @@ uses the same accounts as `/me`; the administrator login is not accepted.
 Form-encoded requests, JSON responses, the same sign-in limits and fail2ban
 logging as the web login (`via=api` in the journal line).
 
+With an active tunnel the app should use the panel through the tunnel:
+`https://<gateway>:<port>/api/`, where `<gateway>` is the `gateway` field of
+the configuration (usually `10.80.0.1`) and the port is the same panel port
+as in the public URL. This path does not depend on the exits, and the SOCKS5
+proxy must be bypassed for it — the proxy refuses tunnel destinations.
+TLS notes: the self-signed certificate includes `10.80.0.1` in its SAN; a
+Let's Encrypt certificate covers only the domain, so the client will see a
+hostname mismatch and must decide trust itself (the tunnel already
+authenticates the server by its WireGuard key). Every generated `.conf`
+routes `10.80.0.1/32` through the tunnel, including subnets-only ones.
+
 The full reference, with request and response bodies, the error catalogue and
 examples, is in [`docs/API.md`](docs/API.md). The list below is a quick index.
 

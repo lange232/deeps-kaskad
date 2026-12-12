@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Subnets-only configurations route the S1 tunnel address (`10.80.0.1/32`)
+  through the tunnel, so clients with an active connection reach the panel
+  API at `https://10.80.0.1:<port>/api/` like full-tunnel ones do.
+- The firewall now states the tunnel rule for the panel port explicitly
+  (`INPUT -i awg0`), instead of relying only on the general port rule.
+
 ## [0.5.12] - 2026-12-11
 
 ### Added

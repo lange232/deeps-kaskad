@@ -10,6 +10,13 @@ forms and a CSRF token.
 - Base URL: `https://<host>:<port>` (TLS with a Let's Encrypt or self-signed
   certificate). The port comes from the host inventory (`kaskad_panel_port`);
   `8080` is the default and `443` is common. Examples below use `:8080`.
+- Inside the tunnel the same panel answers at `https://10.80.0.1:<port>`
+  (the S1 address from the configuration's `gateway` field). Clients with an
+  active connection should prefer this address: it does not depend on the
+  exits, and the SOCKS5 proxy must be bypassed for it (tunnel destinations
+  are refused there). The self-signed certificate includes `10.80.0.1` in
+  its SAN; a Let's Encrypt certificate covers only the domain, so the client
+  will see a hostname mismatch and must decide trust itself.
 - API prefix: `/api/`.
 - Panel version at the time of writing: `0.4.x`.
 

@@ -1945,6 +1945,39 @@ class RoutedChoiceTests(PanelTestCase):
         # Nothing left to route: no config can be issued any more.
         self.assertEqual(self.client.get(f"/configs/{cid}/conf").status_code, 400)
 
+    def test_conf_routes_the_panel_address_through_the_tunnel(self):
+        # Subnets-only clients must still reach the panel API at 10.80.0.1.
+        aid, cid, routed = self.account_with_routed()
+        self.login_admin()
+        text = self.conf_text(cid)
+        self.assertIn("AllowedIPs = 192.168.50.0/24, 10.80.0.1/32", text)
+
+    def test_internet_conf_does_not_repeat_the_panel_address(self):
+        aid, cid = self.seed_client()
+        self.grant(aid, cid, self.seed_exit("net", "awg1", mode="internet"))
+        self.login_admin()
+        text = self.conf_text(cid)
+        self.assertIn("AllowedIPs = 0.0.0.0/0\n", text)
+        self.assertNotIn("10.80.0.1", text)
+
+    def test_conf_without_a_server_address_skips_the_panel_route(self):
+        # Old panel.json files may lack "address": the config must still
+        # render, just without the extra route.
+        aid, cid, routed = self.account_with_routed()
+        self.login_admin()
+        minimal = {"dns": "1.1.1.1", "endpoint": "vpn.example.com",
+                   "port": 51820, "mtu": 1280}
+        with mock.patch.object(app, "cfg", return_value=minimal):
+            text = self.conf_text(cid)
+        self.assertIn("AllowedIPs = 192.168.50.0/24\n", text)
+
+
+    def test_down_removes_the_tunnel_rule(self):
+        text = self.render()
+        self.assertIn(
+            'del filter INPUT -i "$AWG0" -p tcp --dport "$PANEL_PORT" -j ACCEPT',
+            text)
+
     def conf_text(self, cid):
         response = self.client.get(f"/configs/{cid}/conf")
         self.assertEqual(response.status_code, 200)
@@ -2026,6 +2059,33 @@ class RoutedChoiceTests(PanelTestCase):
             conn.execute("DELETE FROM client_exits")
         app.init_db()
         self.assertEqual(self.chosen(cid), [])
+
+
+class FirewallTemplateTests(unittest.TestCase):
+    def render(self, expose="lan"):
+        from jinja2 import Environment, FileSystemLoader
+        root = Path(__file__).resolve().parents[1]
+        env = Environment(
+            loader=FileSystemLoader(str(root / "roles/entry/templates")))
+        return env.get_template("kaskad-firewall.sh.j2").render(
+            kaskad_clients_net="10.80.0.0/24",
+            kaskad_awg0_port=51820,
+            kaskad_panel_port=443,
+            kaskad_socks_port=1080,
+            kaskad_panel_expose=expose,
+        )
+
+    def test_panel_port_is_open_from_the_tunnel(self):
+        text = self.render()
+        self.assertIn(
+            'ensure filter INPUT -i "$AWG0" -p tcp --dport "$PANEL_PORT" -j ACCEPT',
+            text)
+
+    def test_down_removes_the_tunnel_rule(self):
+        text = self.render()
+        self.assertIn(
+            'del filter INPUT -i "$AWG0" -p tcp --dport "$PANEL_PORT" -j ACCEPT',
+            text)
 
 
 class SubnetApiTests(PanelTestCase):

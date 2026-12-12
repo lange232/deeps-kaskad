@@ -43,6 +43,10 @@ up() {
 
     ensure filter INPUT -p udp --dport {{ kaskad_awg0_port }} -j ACCEPT
     ensure filter INPUT -p tcp --dport "$PANEL_PORT" -j ACCEPT
+    # Tunnel clients reach the panel API at the awg0 address while the
+    # tunnel is up; the general rule above already covers it, but the
+    # explicit one states the intent and survives future tightening.
+    ensure filter INPUT -i "$AWG0" -p tcp --dport "$PANEL_PORT" -j ACCEPT
     # The proxy only answers tunnel clients; everything else is dropped here
     # rather than relying on the INPUT policy of the host.
     ensure filter INPUT -i "$AWG0" -p tcp --dport "$SOCKS_PORT" -j ACCEPT
@@ -72,6 +76,7 @@ down() {
     del filter FORWARD -i "$AWG0" -j DROP
     del filter INPUT -p udp --dport {{ kaskad_awg0_port }} -j ACCEPT
     del filter INPUT -p tcp --dport "$PANEL_PORT" -j ACCEPT
+    del filter INPUT -i "$AWG0" -p tcp --dport "$PANEL_PORT" -j ACCEPT
     del filter INPUT ! -i "$AWG0" -p tcp --dport "$PANEL_PORT" -j DROP
     del filter INPUT -i "$AWG0" -p tcp --dport "$SOCKS_PORT" -j ACCEPT
     del filter INPUT ! -i "$AWG0" -p tcp --dport "$SOCKS_PORT" -j DROP
