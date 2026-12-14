@@ -256,6 +256,9 @@ S1 and node keys and the obfuscation parameters, creates the accepting exit
 and shows the node config once (download it to `state/exit-nat/<name>.conf`).
 S1 listens on the chosen port and the node dials in; the node side has no
 `Endpoint` on S1, and `PersistentKeepalive` keeps the NAT mapping open.
+The node config fixes `ListenPort` (51820 by default, editable on the form):
+many NATs forward only a known UDP port, so a random one would never receive
+S1's replies. Point the provider's UDP forward at the same port.
 
 The node is built by `roles/exit_nat` and `playbooks/exit-nat.yml` with
 `kaskad_nat_exit_conf_file` pointing at the downloaded config (it needs root

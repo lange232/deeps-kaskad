@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The generated node config for a NAT exit sets a fixed `ListenPort` (51820
+  by default, editable), so providers that forward only a known UDP port
+  work without editing the file by hand.
+
 ## [0.5.13] - 2026-12-12
 
 ### Added

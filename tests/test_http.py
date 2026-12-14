@@ -710,7 +710,7 @@ class AcceptGenerationTests(PanelTestCase):
         key = response.headers["location"].split("key=", 1)[1]
         dl = self.client.get(f"/exits/{row['id']}/node-config.conf?key={key}")
         self.assertEqual(dl.status_code, 200, dl.text)
-        node = app.awgconf.parse_text(dl.text)
+        node = app.awgconf.parse_text(dl.text, keep_listenport=True)
         self.assertIn("Endpoint", dl.text)
         self.assertIn("MASQUERADE", dl.text)
         self.assertIn("Table = off", dl.text)
@@ -723,12 +723,35 @@ class AcceptGenerationTests(PanelTestCase):
                              key_name)
         port = server_extra["listenport"]
         self.assertIn(f":{port}", dl.text)
+        # The node listens on a fixed port a NAT can forward, not the
+        # random one S1 picked.
+        self.assertEqual(node_extra["listenport"], "51820")
+        self.assertNotEqual(node_extra["listenport"], port)
         self.assertIn(f"Address = {node['iface']['Address']}", dl.text)
         self.assertIn("MTU = 1280", dl.text)
         self.assertIn("ip route replace", dl.text)
         self.assertIn("ip route del", dl.text)
         self.assertTrue(node["peers"][0]["PublicKey"].startswith("public-"),
                         node["peers"][0]["PublicKey"])
+
+    def test_a_custom_node_port_is_written(self):
+        response = self.create(node_wg_port="443")
+        self.assertEqual(response.status_code, 303, response.text)
+        key = response.headers["location"].split("key=", 1)[1]
+        eid = self.stored()["id"]
+        download = self.client.get(f"/exits/{eid}/node-config.conf?key={key}")
+        self.assertEqual(download.status_code, 200)
+        node = app.awgconf.parse_text(download.text, keep_listenport=True)
+        extra = {k.lower(): v for k, v in node["extra"]}
+        self.assertEqual(extra["listenport"], "443")
+
+    def test_a_bad_node_port_is_refused(self):
+        response = self.create(node_wg_port="70000")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("node UDP port", response.text)
+        with app.db() as conn:
+            self.assertEqual(conn.execute(
+                "SELECT count(*) FROM exits").fetchone()[0], 0)
 
     def test_two_generated_nodes_get_different_transits_and_ports(self):
         self.create(name="nat2")
@@ -776,6 +799,8 @@ class AcceptGenerationTests(PanelTestCase):
         self.assertNotIn('name="node_host"', provider)
         page = self.client.get("/exits/new?direction=accept").text
         self.assertIn("node SSH host", page)
+        self.assertIn('name="node_wg_port"', page)
+        self.assertIn('value="51820"', page)
         self.assertIn("Create exit and get config", page)
         self.assertNotIn('name="conf"', page)
 
@@ -797,6 +822,9 @@ class AcceptGenerationTests(PanelTestCase):
         download = self.client.get(f"/exits/{eid}/node-config.conf?key={key}")
         self.assertEqual(download.status_code, 200)
         self.assertIn("-o ens3 -j MASQUERADE", download.text)
+        node = app.awgconf.parse_text(download.text, keep_listenport=True)
+        extra = {k.lower(): v for k, v in node["extra"]}
+        self.assertEqual(extra["listenport"], "51820")
 
     def test_reissue_refuses_a_non_default_peer(self):
         self.create()

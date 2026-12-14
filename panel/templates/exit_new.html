@@ -108,6 +108,12 @@
                value="{{ form.wan or 'eth0' }}" spellcheck="false">
         <span class="oc-hint">where the node sends traffic to the internet</span>
       </label>
+      <label class="oc-field">
+        <span class="oc-field__label">node UDP port</span>
+        <input class="oc-input" type="text" name="node_wg_port" maxlength="5"
+               value="{{ form.node_wg_port or '51820' }}" inputmode="numeric">
+        <span class="oc-hint">must match the port the provider forwards to the node</span>
+      </label>
       {% endif %}
       </div>
     </details>

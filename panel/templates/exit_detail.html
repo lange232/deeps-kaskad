@@ -39,6 +39,12 @@
             <span class="oc-field__label">Node WAN interface</span>
             <input class="oc-input" name="wan" value="eth0" maxlength="15" required>
           </label>
+          <label class="oc-field">
+            <span class="oc-field__label">Node UDP port</span>
+            <input class="oc-input" name="node_wg_port" value="51820"
+                   maxlength="5" inputmode="numeric" required>
+            <span class="oc-hint">must match the port the provider forwards to the node</span>
+          </label>
           <button class="oc-btn oc-btn--outline" style="margin-top:10px">Issue new config</button>
         </form>
       </details>
