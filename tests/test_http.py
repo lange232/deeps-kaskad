@@ -1021,6 +1021,23 @@ class ExitPinTests(PanelTestCase):
             "csrf_token": self.csrf(f"/exits/{self.second}")})
         self.assertEqual(self.pinned(), "")
 
+    def test_an_exit_delete_clears_account_grants_before_the_id_is_reused(self):
+        self.login_admin()
+        response = self.client.post(f"/exits/{self.second}/delete", data={
+            "csrf_token": self.csrf(f"/exits/{self.second}")})
+        self.assertEqual(response.status_code, 303, response.text)
+        self.assertEqual(self.account_grants(self.aid), [(self.first, 10)])
+        self.assertEqual(self.grants(self.cid), [(self.first, 10)])
+        # The deleted exit was the newest, so SQLite gives its id to the next.
+        new = self.seed_exit("new", "awg3", priority=30)
+        self.assertEqual(new, self.second)
+        self.assertEqual(self.account_grants(self.aid), [(self.first, 10)])
+        self.assertEqual(self.grants(self.cid), [(self.first, 10)])
+        with app.db() as conn:
+            self.assertEqual(conn.execute(
+                "SELECT count(*) FROM account_exits WHERE exit_id = ?",
+                (new,)).fetchone()[0], 0)
+
     def test_the_api_pins_and_reports_it(self):
         response = self.client.post("/api/login", data={
             "email": "c1@example.com", "password": USER_PASSWORD})

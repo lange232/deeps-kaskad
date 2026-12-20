@@ -2928,6 +2928,7 @@ def delete_exit(request: Request, eid: int, csrf_token: str = Form(...)):
         if not row:
             raise HTTPException(status_code=404)
         conn.execute("DELETE FROM exits WHERE id = ?", (eid,))
+        conn.execute("DELETE FROM account_exits WHERE exit_id = ?", (eid,))
         conn.execute("DELETE FROM client_exits WHERE exit_id = ?", (eid,))
         conn.execute("DELETE FROM client_internet_exits WHERE exit_id = ?", (eid,))
         conn.execute("UPDATE clients SET pinned_iface = '' WHERE pinned_iface = ?",

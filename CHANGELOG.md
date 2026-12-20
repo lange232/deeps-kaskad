@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The generated node config for a NAT exit sets a fixed `ListenPort` (51820
   by default, editable), so providers that forward only a known UDP port
   work without editing the file by hand.
+- Deleting an exit removes its `account_exits` rows too, so a new exit that
+  reuses the id is not silently granted to accounts that had access to the
+  deleted one.
 
 ## [0.5.13] - 2026-12-12
 
